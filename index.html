@@ -1,0 +1,4820 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BACKROOMS DOOM — Level 0 Protocol</title>
+    <meta
+      name="description"
+      content="Jogo FPS estilo Doom clássico em JavaScript nativo com estética, geração procedural e iluminação fluorescente dos Backrooms."
+    />
+    <meta property="og:title" content="BACKROOMS DOOM — Level 0 Protocol" />
+    <meta
+      property="og:description"
+      content="Jogo FPS estilo Doom clássico em JavaScript nativo com estética, geração procedural e iluminação fluorescente dos Backrooms."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        background-color: #0b0a07;
+        color: #e8dfbe;
+        font-family: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+        user-select: none;
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .font-mono-hud {
+        font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .pixelated {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      /* Layout Shell */
+      #app-shell {
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: #0b0a07;
+        overflow: hidden;
+      }
+
+      #viewport-wrap {
+        position: relative;
+        flex: 1 1 auto;
+        width: 100%;
+        overflow: hidden;
+        background: #000000;
+      }
+
+      #game-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: crosshair;
+      }
+
+      /* Overlays */
+      .overlay-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      .vhs-scanlines {
+        position: absolute;
+        inset: 0;
+        opacity: 0.35;
+        background: repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0) 0px,
+          rgba(0, 0, 0, 0) 2px,
+          rgba(0, 0, 0, 0.24) 3px,
+          rgba(0, 0, 0, 0.24) 4px
+        );
+      }
+
+      .vhs-vignette {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          circle at center,
+          rgba(0, 0, 0, 0) 58%,
+          rgba(8, 7, 4, 0.58) 100%
+        );
+      }
+
+      .vhs-osd {
+        position: absolute;
+        top: 16px;
+        left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        color: rgba(243, 240, 212, 0.88);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+      }
+
+      .vhs-rec-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+      }
+
+      .vhs-rec-dot {
+        color: #ef4444;
+        font-weight: 700;
+      }
+
+      .vhs-sector-label {
+        font-size: 11px;
+        color: rgba(222, 213, 164, 0.82);
+        letter-spacing: 0.05em;
+      }
+
+      #sanity-layer {
+        mix-blend-mode: screen;
+        opacity: 0;
+        background-image: repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 230, 0.18) 0px,
+          transparent 1px,
+          transparent 3px
+        );
+      }
+
+      #damage-flash {
+        background: #dc2626;
+        opacity: 0;
+      }
+
+      #pickup-flash {
+        background: #fcd34d;
+        opacity: 0;
+      }
+
+      #status-banner {
+        position: absolute;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 20;
+        background: rgba(20, 18, 12, 0.9);
+        border: 1px solid #544a2a;
+        padding: 6px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #f7e79c;
+        letter-spacing: 0.05em;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      }
+
+      #quick-actions {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .hud-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(22, 20, 12, 0.88);
+        border: 1px solid #4a4126;
+        padding: 6px 10px;
+        font-size: 12px;
+        color: #e6d796;
+        cursor: pointer;
+        font-family: 'IBM Plex Mono', monospace;
+      }
+
+      .hud-btn:hover {
+        background: #262214;
+      }
+
+      #lock-hint {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 20;
+        background: rgba(20, 18, 12, 0.92);
+        border: 1px solid #615532;
+        padding: 6px 16px;
+        font-size: 12px;
+        color: #f2e296;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      /* Classic Doom Bottom Status Bar */
+      #doom-statusbar {
+        width: 100%;
+        height: 92px;
+        flex: 0 0 92px;
+        background: #1d1b15;
+        border-top: 2px solid #46402c;
+        box-shadow: inset 0 2px 0 rgba(255, 235, 170, 0.08);
+        padding: 0 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        z-index: 20;
+      }
+
+      .bar-cluster {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .stat-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #12110c;
+        border: 1px solid #3a3423;
+        padding: 6px 12px;
+        min-width: 82px;
+      }
+
+      .stat-value {
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      .stat-label {
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        color: #9b9272;
+        margin-top: 4px;
+        font-weight: 600;
+      }
+
+      .weapon-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        background: #14130d;
+        border: 1px solid #3a3423;
+        padding: 6px;
+      }
+
+      .weapon-slot-btn {
+        padding: 4px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        border: none;
+        cursor: pointer;
+        white-space: nowrap;
+        background: #262319;
+        color: #d9cfab;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .weapon-slot-btn:hover:not(:disabled) {
+        background: #353123;
+      }
+
+      .weapon-slot-btn.active {
+        background: #c9a32c;
+        color: #12110c;
+      }
+
+      .weapon-slot-btn:disabled {
+        background: #191711;
+        color: #4b4532;
+        cursor: not-allowed;
+      }
+
+      #face-canvas {
+        width: 64px;
+        height: 72px;
+        border: 2px solid #3c3624;
+        background: #14120c;
+      }
+
+      .flashlight-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #12110c;
+        border: 1px solid #3a3423;
+        color: #8d8568;
+        padding: 6px 12px;
+        min-width: 80px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .flashlight-btn:hover {
+        border-color: #62593e;
+      }
+
+      .flashlight-btn.on {
+        background: #36311a;
+        border-color: #d6b33d;
+        color: #f5dc7a;
+      }
+
+      .keys-box {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        background: #12110c;
+        border: 1px solid #3a3423;
+        padding: 8px 10px;
+      }
+
+      .key-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 10px;
+        color: #9b9272;
+      }
+
+      .key-pip {
+        width: 16px;
+        height: 12px;
+        border: 1px solid #3c3624;
+        background: #1f1d15;
+      }
+
+      .key-pip.yellow {
+        background: #facc15;
+        border-color: #fef08a;
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.5);
+      }
+
+      .key-pip.red {
+        background: #ef4444;
+        border-color: #fca5a5;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+      }
+
+      .reserves-box {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        background: #12110c;
+        border: 1px solid #3a3423;
+        padding: 6px 10px;
+        min-width: 96px;
+        font-size: 11px;
+        color: #9c9372;
+      }
+
+      .reserve-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .reserve-val {
+        color: #e8dfbe;
+      }
+
+      @media (max-width: 900px) {
+        .reserves-box {
+          display: none;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .weapon-grid {
+          display: none;
+        }
+        #doom-statusbar {
+          padding: 0 10px;
+        }
+        .stat-box {
+          min-width: 66px;
+          padding: 5px 8px;
+        }
+        .stat-value {
+          font-size: 22px;
+        }
+      }
+
+      /* Title Screen */
+      #title-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0e0c07;
+        color: #ede4c2;
+        padding: 24px;
+        overflow-y: auto;
+      }
+
+      .title-bg {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        opacity: 0.16;
+        background-image:
+          repeating-linear-gradient(
+            90deg,
+            rgba(212, 184, 78, 0.12) 0px,
+            rgba(212, 184, 78, 0.12) 2px,
+            transparent 2px,
+            transparent 48px
+          ),
+          linear-gradient(180deg, rgba(212, 184, 78, 0.08) 0%, rgba(12, 10, 6, 0.95) 100%);
+      }
+
+      .title-grid {
+        position: relative;
+        z-index: 10;
+        width: 100%;
+        max-width: 920px;
+        display: grid;
+        grid-template-columns: 7fr 5fr;
+        gap: 28px;
+        align-items: stretch;
+      }
+
+      @media (max-width: 900px) {
+        .title-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel-card {
+        background: rgba(22, 20, 12, 0.95);
+        border: 1px solid #3d3620;
+        padding: 26px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: #c5ad58;
+        letter-spacing: 0.12em;
+      }
+
+      .hero-title {
+        margin: 14px 0 0;
+        font-size: clamp(2rem, 4vw, 3rem);
+        font-weight: 700;
+        line-height: 1.05;
+        color: #f4e49c;
+        letter-spacing: -0.01em;
+      }
+
+      .hero-desc {
+        margin: 12px 0 0;
+        font-size: 14.5px;
+        line-height: 1.55;
+        color: #b8ae88;
+      }
+
+      .mode-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        background: #100e09;
+        padding: 4px;
+        border: 1px solid #2d2817;
+        margin-top: 20px;
+        margin-bottom: 12px;
+      }
+
+      .mode-tab {
+        padding: 8px 12px;
+        font-size: 12px;
+        border: none;
+        background: transparent;
+        color: #9e9470;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .mode-tab:hover {
+        color: #ede4c2;
+      }
+
+      .mode-tab.active {
+        background: #c9a32c;
+        color: #141108;
+        font-weight: 700;
+      }
+
+      .sub-box {
+        background: #12100a;
+        border: 1px solid #3d3620;
+        padding: 16px;
+      }
+
+      .seed-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+      }
+
+      .seed-input {
+        flex: 1;
+        background: #0b0a06;
+        border: 1px solid #3a331e;
+        padding: 8px 12px;
+        font-size: 12px;
+        color: #f2e4a6;
+        outline: none;
+      }
+
+      .seed-input:focus {
+        border-color: #d9b234;
+      }
+
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: #242014;
+        border: 1px solid #3d3620;
+        color: #e6d58b;
+        padding: 8px 12px;
+        font-size: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .btn-secondary:hover {
+        background: #312c1b;
+      }
+
+      .level-list {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .level-item {
+        text-align: left;
+        padding: 11px 14px;
+        background: #12100a;
+        border: 1px solid #2e2918;
+        color: #aba17e;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .level-item:hover {
+        border-color: #625735;
+      }
+
+      .level-item.active {
+        background: #2a2513;
+        border-color: #e2be46;
+        color: #f9ecc0;
+      }
+
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: #d9b234;
+        border: none;
+        color: #141108;
+        font-weight: 700;
+        padding: 12px 22px;
+        font-size: 14px;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        font-family: inherit;
+        white-space: nowrap;
+      }
+
+      .btn-primary:hover {
+        background: #e8c34a;
+      }
+
+      .btn-danger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: #dc2626;
+        border: none;
+        color: #ffffff;
+        font-weight: 700;
+        padding: 11px 18px;
+        font-size: 14px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .btn-danger:hover {
+        background: #ef4444;
+      }
+
+      .controls-list {
+        margin-top: 10px;
+        font-size: 12px;
+        color: #b8ae88;
+      }
+
+      .control-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 0;
+        border-bottom: 1px solid #272214;
+      }
+
+      .control-row:last-child {
+        border-bottom: none;
+      }
+
+      .control-key {
+        color: #f2e4a6;
+      }
+
+      .res-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        background: #100e09;
+        padding: 4px;
+        border: 1px solid #2d2817;
+      }
+
+      .res-tab {
+        padding: 6px 0;
+        font-size: 12px;
+        border: none;
+        background: transparent;
+        color: #9e9470;
+        cursor: pointer;
+      }
+
+      .res-tab.active {
+        background: #c9a32c;
+        color: #141108;
+        font-weight: 700;
+      }
+
+      .range-input {
+        width: 100%;
+        accent-color: #d9b234;
+        cursor: pointer;
+      }
+
+      .toggle-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 12px;
+        border: 1px solid #2e2918;
+        background: #12100a;
+        color: #c9bfa0;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .toggle-row:hover {
+        border-color: #625735;
+      }
+
+      /* Modal Overlay */
+      #modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.8);
+        backdrop-filter: blur(2px);
+        padding: 24px;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 440px;
+        background: #16140c;
+        border: 1px solid #463e24;
+        padding: 28px;
+        color: #ede4c2;
+      }
+
+      .modal-stats {
+        margin-top: 16px;
+        background: #110f09;
+        border: 1px solid #2f2918;
+        padding: 14px;
+        font-size: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .modal-actions {
+        margin-top: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .btn-ghost {
+        width: 100%;
+        background: transparent;
+        border: none;
+        color: #9c9272;
+        padding: 8px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .btn-ghost:hover {
+        background: #1e1b11;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-shell">
+      <div id="viewport-wrap">
+        <canvas id="game-canvas" class="pixelated"></canvas>
+
+        <!-- VHS Camcorder Overlay -->
+        <div id="vhs-layer" class="overlay-layer hidden">
+          <div class="vhs-scanlines"></div>
+          <div class="vhs-vignette"></div>
+          <div class="vhs-osd font-mono-hud">
+            <div class="vhs-rec-row">
+              <span class="vhs-rec-dot">● REC</span>
+              <span id="vhs-time">00:00:00</span>
+            </div>
+            <div id="vhs-sector" class="vhs-sector-label">NÍVEL 0 · O SAGUÃO INFINITO</div>
+          </div>
+        </div>
+
+        <!-- Proximity Static & Screen Flashes -->
+        <div id="sanity-layer" class="overlay-layer"></div>
+        <div id="damage-flash" class="overlay-layer"></div>
+        <div id="pickup-flash" class="overlay-layer"></div>
+
+        <!-- Status Message Banner -->
+        <div id="status-banner" class="font-mono-hud hidden"></div>
+
+        <!-- Quick Actions -->
+        <div id="quick-actions" class="hidden">
+          <button id="btn-automap" type="button" class="hud-btn" title="Mapa (Tab)">
+            MAPA
+          </button>
+          <button id="btn-pause" type="button" class="hud-btn" title="Pausar (P)">
+            PAUSA
+          </button>
+        </div>
+
+        <!-- Pointer Lock Hint -->
+        <div id="lock-hint" class="font-mono-hud hidden">
+          Clique no cenário para travar a mira do mouse · [E] Abrir Portas · [F] Lanterna
+        </div>
+      </div>
+
+      <!-- Classic Doom Status Bar -->
+      <div id="doom-statusbar">
+        <div class="bar-cluster">
+          <div class="stat-box">
+            <span id="hud-ammo" class="stat-value font-mono-hud" style="color: #e6543c">24</span>
+            <span class="stat-label">MUNIÇÃO</span>
+          </div>
+          <div id="weapon-grid" class="weapon-grid">
+            <button type="button" class="weapon-slot-btn font-mono-hud" data-weapon="crowbar">
+              1·FERRO
+            </button>
+            <button type="button" class="weapon-slot-btn font-mono-hud" data-weapon="pistol">
+              2·9MM
+            </button>
+            <button type="button" class="weapon-slot-btn font-mono-hud" data-weapon="shotgun">
+              3·12G
+            </button>
+            <button type="button" class="weapon-slot-btn font-mono-hud" data-weapon="smg">
+              4·MP5
+            </button>
+          </div>
+        </div>
+
+        <div class="bar-cluster">
+          <div class="stat-box">
+            <span id="hud-hp" class="stat-value font-mono-hud" style="color: #e8c547">100%</span>
+            <span class="stat-label">SAÚDE</span>
+          </div>
+          <canvas id="face-canvas" width="32" height="36" class="pixelated"></canvas>
+          <div class="stat-box">
+            <span id="hud-armor" class="stat-value font-mono-hud" style="color: #78b7e8">25%</span>
+            <span class="stat-label">TRAJE</span>
+          </div>
+        </div>
+
+        <div class="bar-cluster">
+          <button id="btn-flashlight" type="button" class="flashlight-btn" title="Alternar Lanterna (Tecla F)">
+            <span id="hud-battery" class="font-mono-hud" style="font-size: 22px; font-weight: 700; line-height: 1">
+              100%
+            </span>
+            <span style="font-size: 10px; letter-spacing: 0.12em; margin-top: 4px; font-weight: 600">
+              LUZ [F]
+            </span>
+          </button>
+
+          <div class="keys-box">
+            <div class="key-row font-mono-hud">
+              <span id="pip-key-yellow" class="key-pip"></span>
+              <span>AM</span>
+            </div>
+            <div class="key-row font-mono-hud">
+              <span id="pip-key-red" class="key-pip"></span>
+              <span>VM</span>
+            </div>
+          </div>
+
+          <div class="reserves-box font-mono-hud">
+            <div class="reserve-row">
+              <span>BALAS</span>
+              <span id="hud-bullets" class="reserve-val">24</span>
+            </div>
+            <div class="reserve-row">
+              <span>CART.</span>
+              <span id="hud-shells" class="reserve-val">6</span>
+            </div>
+            <div class="reserve-row">
+              <span>BAIXAS</span>
+              <span id="hud-kills" class="reserve-val">0/0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <div id="title-screen">
+      <div class="title-bg"></div>
+      <div class="title-grid">
+        <div class="panel-card">
+          <div>
+            <div class="kicker font-mono-hud">
+              <span>ARQUIVO ASYNC</span>
+              <span>·</span>
+              <span>JAVASCRIPT NATIVO</span>
+            </div>
+            <h1 class="hero-title">BACKROOMS DOOM</h1>
+            <p class="hero-desc">
+              Você atravessou o limiar para o Complexo Mono-Amarelo. Sobreviva às lâmpadas
+              fluorescentes intermitentes, carpetes úmidos e entidades à espreita em um motor 2.5D
+              estilo Doom clássico em JavaScript puro.
+            </p>
+
+            <div class="mode-tabs">
+              <button id="tab-procedural" type="button" class="mode-tab font-mono-hud active">
+                ∞ LABIRINTO INFINITO
+              </button>
+              <button id="tab-campaign" type="button" class="mode-tab font-mono-hud">
+                SETORES FIXOS
+              </button>
+            </div>
+
+            <div id="panel-procedural" class="sub-box">
+              <div style="font-weight: 600; font-size: 14px; color: #f4e49c">
+                Geração Procedural de Salas e Labirintos
+              </div>
+              <p style="font-size: 12px; color: #9c9272; margin: 4px 0 0; line-height: 1.5">
+                Cria saguões com pilares, corredores amarelos sem fim, carpetes úmidos e lâmpadas
+                fluorescentes piscando a cada travessia de limiar.
+              </p>
+              <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #272214">
+                <label
+                  for="seed-input"
+                  class="font-mono-hud"
+                  style="display: block; font-size: 11px; color: #9e9470"
+                >
+                  SEED DO LABIRINTO (OPCIONAL)
+                </label>
+                <div class="seed-row">
+                  <input
+                    id="seed-input"
+                    type="text"
+                    inputmode="numeric"
+                    placeholder="Aleatória"
+                    class="seed-input font-mono-hud"
+                  />
+                  <button id="btn-random-seed" type="button" class="btn-secondary font-mono-hud">
+                    NOVA SEED
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="panel-campaign" class="level-list hidden"></div>
+          </div>
+
+          <div
+            style="
+              padding-top: 16px;
+              border-top: 1px solid #2d2817;
+              display: flex;
+              flex-wrap: wrap;
+              align-items: center;
+              gap: 14px;
+            "
+          >
+            <button id="btn-start" type="button" class="btn-primary">
+              ▶ EXPLORAR LABIRINTO INFINITO
+            </button>
+            <span class="font-mono-hud" style="font-size: 11px; color: #8e8566">
+              Clique no jogo após iniciar para travar o mouse (FPS)
+            </span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div>
+            <h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #e6d58b">
+              Controles de Campo
+            </h2>
+            <div class="controls-list font-mono-hud">
+              <div class="control-row">
+                <span>Mover / Esquivar</span>
+                <span class="control-key">W A S D</span>
+              </div>
+              <div class="control-row">
+                <span>Mirar e Atirar</span>
+                <span class="control-key">Mouse / Clique</span>
+              </div>
+              <div class="control-row">
+                <span>Abrir Portas / Saída</span>
+                <span class="control-key">E ou Espaço</span>
+              </div>
+              <div class="control-row">
+                <span>Correr</span>
+                <span class="control-key">Shift</span>
+              </div>
+              <div class="control-row">
+                <span>Lanterna</span>
+                <span class="control-key">F</span>
+              </div>
+              <div class="control-row">
+                <span>Armas</span>
+                <span class="control-key">1 · 2 · 3 · 4</span>
+              </div>
+              <div class="control-row">
+                <span>Mapa / Pausar</span>
+                <span class="control-key">Tab / P</span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 14px;
+              padding-top: 14px;
+              border-top: 1px solid #2d2817;
+            "
+          >
+            <div>
+              <div style="font-size: 12px; color: #b8ae88; margin-bottom: 6px">
+                Resolução Raycaster
+              </div>
+              <div class="res-tabs">
+                <button type="button" class="res-tab font-mono-hud" data-res="retro">320p</button>
+                <button type="button" class="res-tab font-mono-hud active" data-res="sharp">
+                  480p
+                </button>
+                <button type="button" class="res-tab font-mono-hud" data-res="hd">640p</button>
+              </div>
+            </div>
+
+            <div>
+              <div
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  font-size: 12px;
+                  color: #b8ae88;
+                  margin-bottom: 4px;
+                "
+              >
+                <span>Volume Geral</span>
+                <span id="title-vol-label" class="font-mono-hud">65%</span>
+              </div>
+              <input
+                id="title-vol"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value="0.65"
+                class="range-input"
+              />
+            </div>
+
+            <button id="btn-title-vhs" type="button" class="toggle-row">
+              <span>Filtro Camcorder VHS</span>
+              <span id="title-vhs-label" class="font-mono-hud" style="color: #e2be46; font-weight: 600">
+                ATIVADO
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause / Death / Clear / Victory Modal -->
+    <div id="modal-overlay" class="hidden">
+      <div id="modal-card" class="modal-card"></div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. PROCEDURAL TEXTURES (64x64 RGBA Uint32 buffers)
+        // =========================================================================
+        var TEX_SIZE = 64;
+
+        function packABGR(r, g, b, a) {
+          if (a === undefined) a = 255;
+          return ((a & 0xff) << 24) | ((b & 0xff) << 16) | ((g & 0xff) << 8) | (r & 0xff);
+        }
+
+        function hash2d(x, y, seed) {
+          if (seed === undefined) seed = 1337;
+          var n = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+          n = (n ^ (n >> 13)) * 1274126177;
+          return ((n ^ (n >> 16)) >>> 0) / 4294967296;
+        }
+
+        function createBuffer() {
+          return new Uint32Array(TEX_SIZE * TEX_SIZE);
+        }
+
+        function setPx(buf, x, y, r, g, b, a) {
+          if (a === undefined) a = 255;
+          if (x < 0 || x >= TEX_SIZE || y < 0 || y >= TEX_SIZE) return;
+          buf[y * TEX_SIZE + x] = packABGR(
+            Math.max(0, Math.min(255, r | 0)),
+            Math.max(0, Math.min(255, g | 0)),
+            Math.max(0, Math.min(255, b | 0)),
+            a
+          );
+        }
+
+        function fillRect(buf, x0, y0, w, h, r, g, b, a) {
+          if (a === undefined) a = 255;
+          for (var y = y0; y < y0 + h; y++) {
+            for (var x = x0; x < x0 + w; x++) {
+              setPx(buf, x, y, r, g, b, a);
+            }
+          }
+        }
+
+        function drawCircle(buf, cx, cy, radius, r, g, b, a) {
+          if (a === undefined) a = 255;
+          var r2 = radius * radius;
+          for (var y = Math.floor(cy - radius); y <= Math.ceil(cy + radius); y++) {
+            for (var x = Math.floor(cx - radius); x <= Math.ceil(cx + radius); x++) {
+              var dx = x - cx;
+              var dy = y - cy;
+              if (dx * dx + dy * dy <= r2) {
+                setPx(buf, x, y, r, g, b, a);
+              }
+            }
+          }
+        }
+
+        function genWallYellowArrow() {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var noise = (hash2d(x, y, 11) - 0.5) * 14;
+              var r = 196 + noise;
+              var g = 180 + noise;
+              var b = 96 + noise * 0.6;
+
+              if (x % 32 === 0) {
+                r -= 16;
+                g -= 16;
+                b -= 10;
+              }
+              var px = x % 16;
+              var py = y % 16;
+              if (px === 8 && py % 4 === 0) {
+                r -= 18;
+                g -= 16;
+                b -= 12;
+              }
+              if (Math.abs(px - 8) + Math.abs(py - 8) === 4) {
+                r -= 14;
+                g -= 13;
+                b -= 10;
+              }
+              if (y >= 44) {
+                var wave = Math.sin(x * 0.25) * 3 + hash2d(x >> 1, 0, 77) * 4;
+                if (y > 47 + wave) {
+                  var damp = (y - 44) / 20;
+                  r -= damp * 46;
+                  g -= damp * 44;
+                  b -= damp * 28;
+                }
+              }
+              if (y >= 58) {
+                r = 76 + noise * 0.5;
+                g = 62 + noise * 0.5;
+                b = 34 + noise * 0.4;
+                if (y === 58) {
+                  r += 16;
+                  g += 14;
+                  b += 8;
+                }
+              }
+              if (y <= 1) {
+                r = 128;
+                g = 118;
+                b = 72;
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          return buf;
+        }
+
+        function genWallYellowStriped() {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var noise = (hash2d(x, y, 22) - 0.5) * 14;
+              var stripe = (x >> 2) % 2 === 0 ? 8 : -8;
+              var r = 192 + stripe + noise;
+              var g = 176 + stripe + noise;
+              var b = 92 + stripe * 0.5 + noise * 0.6;
+              var m = hash2d(x >> 2, y >> 2, 99);
+              if (m > 0.87 && y > 18 && y < 56) {
+                r -= 32;
+                g -= 28;
+                b -= 22;
+              }
+              if (y >= 58) {
+                r = 72 + noise * 0.5;
+                g = 58 + noise * 0.5;
+                b = 32 + noise * 0.4;
+              }
+              if (y <= 1) {
+                r = 122;
+                g = 112;
+                b = 68;
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          fillRect(buf, 46, 48, 6, 7, 172, 162, 120);
+          fillRect(buf, 48, 50, 2, 1, 35, 32, 24);
+          fillRect(buf, 48, 52, 2, 1, 35, 32, 24);
+          return buf;
+        }
+
+        function genWallCorrupted() {
+          var buf = genWallYellowArrow();
+          for (var y = 8; y < 58; y++) {
+            for (var x = 8; x < 56; x++) {
+              var dx = (x - 32) / 22;
+              var dy = (y - 34) / 20;
+              var dist = dx * dx + dy * dy + (hash2d(x >> 1, y >> 1, 444) - 0.5) * 0.4;
+              if (dist < 0.65) {
+                var n = hash2d(x, y, 555) * 18;
+                setPx(buf, x, y, 42 + n, 38 + n, 30 + n);
+                if ((x + y) % 5 === 0 || hash2d(x, y, 31) > 0.8) {
+                  setPx(buf, x, y, 16, 15, 13);
+                }
+              } else if (dist < 0.8) {
+                setPx(buf, x, y, 118, 106, 56);
+              }
+            }
+          }
+          return buf;
+        }
+
+        function genWallDoor(accent) {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var n = (hash2d(x, y, 61) - 0.5) * 10;
+              var r = 92 + n;
+              var g = 94 + n;
+              var b = 86 + n;
+
+              if (x === 31 || x === 32) {
+                r = 32;
+                g = 34;
+                b = 30;
+              }
+              if (x < 4 || x > 59 || y < 4 || y > 61) {
+                r = 56 + n;
+                g = 58 + n;
+                b = 52 + n;
+              }
+              if (y >= 14 && y <= 26 && ((x >= 14 && x <= 25) || (x >= 38 && x <= 49))) {
+                r = 24;
+                g = 30;
+                b = 26;
+                if ((x + y) % 9 === 0) {
+                  r += 14;
+                  g += 16;
+                  b += 12;
+                }
+              }
+              if (y >= 52 && y <= 58 && x >= 4 && x <= 59) {
+                var diag = ((x + y) >> 3) % 2 === 0;
+                if (accent === 'exit') {
+                  r = diag ? 46 : 26;
+                  g = diag ? 185 : 42;
+                  b = diag ? 84 : 30;
+                } else if (accent === 'red') {
+                  r = diag ? 195 : 32;
+                  g = diag ? 42 : 24;
+                  b = diag ? 42 : 24;
+                } else {
+                  r = diag ? 210 : 32;
+                  g = diag ? 168 : 30;
+                  b = diag ? 38 : 26;
+                }
+              }
+              if (y >= 32 && y <= 36 && x >= 27 && x <= 36) {
+                if (accent === 'yellow') {
+                  r = 240;
+                  g = 205;
+                  b = 45;
+                } else if (accent === 'red') {
+                  r = 235;
+                  g = 48;
+                  b = 48;
+                } else if (accent === 'exit') {
+                  r = 65;
+                  g = 235;
+                  b = 110;
+                } else {
+                  r = 140;
+                  g = 152;
+                  b = 128;
+                }
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          return buf;
+        }
+
+        function genWallConcrete() {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var n = (hash2d(x, y, 707) - 0.5) * 18;
+              var coarse = (hash2d(x >> 2, y >> 2, 709) - 0.5) * 14;
+              var r = 104 + n + coarse;
+              var g = 106 + n + coarse;
+              var b = 98 + n + coarse;
+              if (y % 16 === 0 || (x + ((y >> 4) % 2) * 16) % 32 === 0) {
+                r -= 24;
+                g -= 24;
+                b -= 22;
+              }
+              if (y >= 44 && y <= 47) {
+                r = 186 + n * 0.5;
+                g = 154 + n * 0.5;
+                b = 42 + n * 0.3;
+              }
+              if (y >= 50) {
+                var d = (y - 50) / 14;
+                r -= d * 34;
+                g -= d * 32;
+                b -= d * 28;
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          return buf;
+        }
+
+        function genWallPillar() {
+          var buf = genWallYellowArrow();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < 3; x++) {
+              setPx(buf, x, y, 112, 102, 54);
+              setPx(buf, TEX_SIZE - 1 - x, y, 112, 102, 54);
+            }
+          }
+          return buf;
+        }
+
+        function genFloorCarpet() {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var fine = (hash2d(x, y, 81) - 0.5) * 18;
+              var weave = ((x + y) % 2 === 0 ? 4 : -4) + (x % 8 === 0 || y % 8 === 0 ? -5 : 0);
+              var r = 122 + fine + weave;
+              var g = 108 + fine + weave;
+              var b = 64 + fine * 0.7 + weave;
+              var patch = hash2d(x >> 3, y >> 3, 83);
+              if (patch > 0.78) {
+                r -= 20;
+                g -= 18;
+                b -= 12;
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          return buf;
+        }
+
+        function genFloorCarpetDamp() {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var fine = (hash2d(x, y, 181) - 0.5) * 14;
+              var weave = ((x + y) % 2 === 0 ? 3 : -3) + (x % 8 === 0 || y % 8 === 0 ? -4 : 0);
+              var r = 82 + fine + weave;
+              var g = 74 + fine + weave;
+              var b = 46 + fine * 0.7 + weave;
+              var puddle = Math.sin(x * 0.22 + y * 0.14) + hash2d(x >> 2, y >> 2, 187);
+              if (puddle > 1.1) {
+                r -= 16;
+                g -= 12;
+                b += 6;
+              } else if (puddle > 0.92) {
+                r += 10;
+                g += 12;
+                b += 8;
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          return buf;
+        }
+
+        function genFloorConcrete() {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var fine = (hash2d(x, y, 91) - 0.5) * 16;
+              var r = 74 + fine;
+              var g = 76 + fine;
+              var b = 70 + fine;
+              if (x === 0 || y === 0) {
+                r -= 15;
+                g -= 15;
+                b -= 15;
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          return buf;
+        }
+
+        function genCeilAcoustic() {
+          var buf = createBuffer();
+          for (var y = 0; y < TEX_SIZE; y++) {
+            for (var x = 0; x < TEX_SIZE; x++) {
+              var dot = hash2d(x, y, 105) > 0.76 ? -16 : (hash2d(x, y, 106) - 0.5) * 8;
+              var r = 166 + dot;
+              var g = 162 + dot;
+              var b = 124 + dot;
+              if (x % 32 === 0 || y % 32 === 0) {
+                r = 108;
+                g = 106;
+                b = 84;
+              }
+              setPx(buf, x, y, r, g, b);
+            }
+          }
+          return buf;
+        }
+
+        function genCeilLight(on) {
+          var buf = genCeilAcoustic();
+          for (var y = 16; y < 48; y++) {
+            for (var x = 10; x < 54; x++) {
+              var border = x === 10 || x === 53 || y === 16 || y === 47;
+              if (border) {
+                setPx(buf, x, y, 90, 92, 76);
+              } else if (on) {
+                var slat = y === 24 || y === 32 || y === 40;
+                if (slat) setPx(buf, x, y, 212, 215, 168);
+                else setPx(buf, x, y, 255, 252, 216);
+              } else {
+                setPx(buf, x, y, 54, 56, 46);
+              }
+            }
+          }
+          return buf;
+        }
+
+        function genBacteriaSprite(frame) {
+          var buf = createBuffer();
+          if (frame === 3) {
+            for (var y = 48; y < 60; y++) {
+              for (var x = 14; x < 50; x++) {
+                if (hash2d(x, y, 901) > 0.45 && Math.abs(x - 32) + Math.abs(y - 54) * 2 < 22) {
+                  setPx(buf, x, y, 14, 13, 12, 255);
+                }
+              }
+            }
+            return buf;
+          }
+          var sway = frame === 0 ? -2 : frame === 1 ? 2 : 0;
+          var lunge = frame === 2 ? -3 : 0;
+          var drawLimb = function (x0, y0, x1, y1, thick) {
+            for (var i = 0; i <= 28; i++) {
+              var t = i / 28;
+              var jx = (hash2d(i, frame, 303) - 0.5) * 2.2;
+              var px = x0 + (x1 - x0) * t + jx;
+              var py = y0 + (y1 - y0) * t;
+              drawCircle(buf, px, py, thick, 14, 12, 11, 255);
+              setPx(buf, Math.round(px - 1), Math.round(py), 34, 32, 26, 255);
+            }
+          };
+          drawLimb(28 + sway, 34, 23 - sway, 61, 1.8);
+          drawLimb(36 + sway, 34, 41 + sway, 61, 1.8);
+          drawLimb(32 + sway, 14 + lunge, 32 + sway, 35, 3.2);
+          for (var ry = 18; ry <= 32; ry += 4) {
+            drawLimb(26 + sway, ry, 38 + sway, ry + 1, 1.2);
+          }
+          drawLimb(28 + sway, 17 + lunge, 15 + sway, frame === 2 ? 26 : 36, 1.6);
+          drawLimb(36 + sway, 17 + lunge, 49 + sway, frame === 2 ? 24 : 38, 1.6);
+          drawLimb(15 + sway, frame === 2 ? 26 : 36, 12 + sway, 42, 1.0);
+          drawLimb(49 + sway, frame === 2 ? 24 : 38, 52 + sway, 44, 1.0);
+          drawCircle(buf, 31 + sway, 10 + lunge, 4.5, 12, 11, 10, 255);
+          drawCircle(buf, 34 + sway, 8 + lunge, 2.5, 18, 16, 14, 255);
+          if (frame === 2) {
+            setPx(buf, 29 + sway, 9 + lunge, 255, 220, 120, 255);
+            setPx(buf, 34 + sway, 9 + lunge, 255, 220, 120, 255);
+            fillRect(buf, 30 + sway, 12 + lunge, 4, 3, 180, 40, 30, 255);
+          } else {
+            setPx(buf, 29 + sway, 10 + lunge, 210, 195, 130, 255);
+            setPx(buf, 33 + sway, 10 + lunge, 210, 195, 130, 255);
+          }
+          return buf;
+        }
+
+        function genSmilerSprite(frame) {
+          var buf = createBuffer();
+          if (frame === 3) {
+            for (var y = 42; y < 56; y++) {
+              for (var x = 20; x < 44; x++) {
+                if (hash2d(x, y, 712) > 0.65) setPx(buf, x, y, 22, 22, 26, 255);
+              }
+            }
+            return buf;
+          }
+          var hover = frame === 1 ? -2 : frame === 2 ? 2 : 0;
+          for (var py = 12; py < 50; py++) {
+            for (var px = 16; px < 48; px++) {
+              var dx = (px - 32) / 14;
+              var dy = (py - (30 + hover)) / 17;
+              if (dx * dx + dy * dy + hash2d(px, py, 616) * 0.25 < 0.95) {
+                setPx(buf, px, py, 6, 6, 8, 255);
+              }
+            }
+          }
+          drawCircle(buf, 26, 24 + hover, 2.3, 255, 255, 248, 255);
+          drawCircle(buf, 38, 24 + hover, 2.3, 255, 255, 248, 255);
+          for (var sx = 21; sx <= 43; sx++) {
+            var nx = (sx - 32) / 11;
+            var smileY = Math.round(33 + hover + (1 - nx * nx) * 5);
+            var tooth = sx % 2 === 0;
+            setPx(buf, sx, smileY, 255, 255, 250, 255);
+            setPx(buf, sx, smileY + 1, tooth ? 255 : 220, tooth ? 255 : 220, tooth ? 250 : 210, 255);
+            if (frame === 2 && tooth) {
+              setPx(buf, sx, smileY - 1, 255, 245, 235, 255);
+              setPx(buf, sx, smileY + 2, 255, 235, 235, 255);
+            }
+          }
+          return buf;
+        }
+
+        function genSkinStealerSprite(frame) {
+          var buf = createBuffer();
+          if (frame === 3) {
+            fillRect(buf, 16, 51, 32, 8, 118, 92, 76, 255);
+            fillRect(buf, 22, 53, 18, 4, 110, 24, 24, 255);
+            return buf;
+          }
+          var sway = frame === 0 ? -1 : frame === 1 ? 1 : 0;
+          fillRect(buf, 24 + sway, 38, 6, 23, 148, 124, 104, 255);
+          fillRect(buf, 34 + sway, 38, 6, 23, 138, 114, 96, 255);
+          fillRect(buf, 22 + sway, 17, 20, 23, 172, 144, 122, 255);
+          fillRect(buf, 26 + sway, 22, 12, 12, 145, 118, 100, 255);
+          fillRect(buf, 16 + sway, 18, 5, 24, 162, 134, 114, 255);
+          fillRect(buf, 43 + sway, 18, 5, 24, 162, 134, 114, 255);
+          fillRect(buf, 16 + sway, 38, 5, 5, 138, 28, 26, 255);
+          fillRect(buf, 43 + sway, 38, 5, 5, 138, 28, 26, 255);
+          drawCircle(buf, 32 + sway, 11, 6, 186, 158, 134, 255);
+          fillRect(buf, 29 + sway, 9, 2, 2, 15, 12, 12, 255);
+          fillRect(buf, 34 + sway, 9, 2, 2, 15, 12, 12, 255);
+          fillRect(buf, 30 + sway, 13, 4, frame === 2 ? 4 : 2, 62, 16, 16, 255);
+          return buf;
+        }
+
+        function genPickupSprite(type) {
+          var buf = createBuffer();
+          if (type === 'almond_water') {
+            fillRect(buf, 26, 36, 12, 22, 188, 205, 214, 255);
+            fillRect(buf, 28, 32, 8, 4, 155, 175, 185, 255);
+            fillRect(buf, 29, 29, 6, 3, 45, 115, 175, 255);
+            fillRect(buf, 26, 43, 12, 8, 42, 142, 196, 255);
+            fillRect(buf, 28, 46, 8, 2, 240, 245, 250, 255);
+          } else if (type === 'medkit') {
+            fillRect(buf, 20, 40, 24, 18, 232, 232, 226, 255);
+            fillRect(buf, 20, 40, 24, 2, 180, 180, 172, 255);
+            fillRect(buf, 30, 44, 4, 10, 205, 36, 36, 255);
+            fillRect(buf, 27, 47, 10, 4, 205, 36, 36, 255);
+          } else if (type === 'armor') {
+            fillRect(buf, 21, 36, 22, 22, 212, 172, 34, 255);
+            fillRect(buf, 25, 36, 14, 5, 42, 46, 48, 255);
+            fillRect(buf, 24, 45, 16, 4, 42, 46, 48, 255);
+          } else if (type === 'bullets') {
+            fillRect(buf, 22, 43, 20, 14, 88, 96, 68, 255);
+            fillRect(buf, 22, 43, 20, 3, 186, 152, 54, 255);
+            fillRect(buf, 26, 48, 12, 5, 220, 190, 72, 255);
+          } else if (type === 'shells') {
+            fillRect(buf, 21, 44, 22, 13, 168, 36, 32, 255);
+            fillRect(buf, 23, 46, 4, 9, 222, 182, 46, 255);
+            fillRect(buf, 29, 46, 4, 9, 222, 182, 46, 255);
+            fillRect(buf, 35, 46, 4, 9, 222, 182, 46, 255);
+          } else if (type === 'battery') {
+            fillRect(buf, 25, 38, 14, 19, 36, 42, 48, 255);
+            fillRect(buf, 28, 35, 3, 3, 196, 165, 52, 255);
+            fillRect(buf, 33, 35, 3, 3, 196, 165, 52, 255);
+            fillRect(buf, 27, 42, 10, 11, 56, 196, 118, 255);
+          } else if (type === 'shotgun_pickup') {
+            fillRect(buf, 12, 46, 40, 4, 72, 76, 80, 255);
+            fillRect(buf, 12, 49, 14, 5, 122, 72, 36, 255);
+            fillRect(buf, 28, 49, 14, 4, 116, 68, 32, 255);
+          } else if (type === 'smg_pickup') {
+            fillRect(buf, 16, 44, 30, 6, 48, 52, 56, 255);
+            fillRect(buf, 28, 50, 5, 9, 38, 40, 44, 255);
+            fillRect(buf, 19, 50, 4, 7, 38, 40, 44, 255);
+          } else if (type === 'key_yellow') {
+            fillRect(buf, 21, 41, 22, 14, 240, 196, 36, 255);
+            fillRect(buf, 24, 44, 16, 3, 45, 38, 16, 255);
+            fillRect(buf, 24, 49, 8, 3, 255, 240, 160, 255);
+          } else if (type === 'key_red') {
+            fillRect(buf, 21, 41, 22, 14, 220, 42, 42, 255);
+            fillRect(buf, 24, 44, 16, 3, 45, 16, 16, 255);
+            fillRect(buf, 24, 49, 8, 3, 255, 175, 175, 255);
+          }
+          return buf;
+        }
+
+        function genPropSprite(type) {
+          var buf = createBuffer();
+          if (type === 'wet_floor') {
+            for (var y = 32; y < 60; y++) {
+              var halfW = Math.round(4 + ((y - 32) / 28) * 10);
+              for (var x = 32 - halfW; x <= 32 + halfW; x++) {
+                var edge = Math.abs(x - 32) >= halfW - 1;
+                setPx(buf, x, y, edge ? 190 : 236, edge ? 154 : 196, edge ? 24 : 34, 255);
+              }
+            }
+            fillRect(buf, 30, 41, 4, 6, 24, 24, 20, 255);
+            fillRect(buf, 31, 49, 2, 2, 24, 24, 20, 255);
+          } else {
+            fillRect(buf, 24, 26, 16, 14, 38, 42, 46, 255);
+            fillRect(buf, 22, 40, 20, 4, 48, 52, 56, 255);
+            fillRect(buf, 31, 44, 2, 12, 86, 90, 94, 255);
+            fillRect(buf, 22, 55, 20, 3, 62, 66, 70, 255);
+          }
+          return buf;
+        }
+
+        function buildTextureAtlas() {
+          return {
+            walls: {
+              1: genWallYellowArrow(),
+              2: genWallYellowStriped(),
+              3: genWallCorrupted(),
+              4: genWallDoor('neutral'),
+              5: genWallDoor('yellow'),
+              6: genWallDoor('red'),
+              7: genWallConcrete(),
+              8: genWallPillar(),
+              9: genWallDoor('neutral'),
+              10: genWallDoor('yellow'),
+              11: genWallDoor('red'),
+              12: genWallDoor('exit'),
+            },
+            floorCarpet: genFloorCarpet(),
+            floorCarpetDamp: genFloorCarpetDamp(),
+            floorConcrete: genFloorConcrete(),
+            ceilAcoustic: genCeilAcoustic(),
+            ceilLightOn: genCeilLight(true),
+            ceilLightOff: genCeilLight(false),
+            enemies: {
+              bacteria: [
+                genBacteriaSprite(0),
+                genBacteriaSprite(1),
+                genBacteriaSprite(2),
+                genBacteriaSprite(3),
+              ],
+              smiler: [
+                genSmilerSprite(0),
+                genSmilerSprite(1),
+                genSmilerSprite(2),
+                genSmilerSprite(3),
+              ],
+              skinstealer: [
+                genSkinStealerSprite(0),
+                genSkinStealerSprite(1),
+                genSkinStealerSprite(2),
+                genSkinStealerSprite(3),
+              ],
+            },
+            pickups: {
+              almond_water: genPickupSprite('almond_water'),
+              medkit: genPickupSprite('medkit'),
+              armor: genPickupSprite('armor'),
+              bullets: genPickupSprite('bullets'),
+              shells: genPickupSprite('shells'),
+              battery: genPickupSprite('battery'),
+              shotgun_pickup: genPickupSprite('shotgun_pickup'),
+              smg_pickup: genPickupSprite('smg_pickup'),
+              key_yellow: genPickupSprite('key_yellow'),
+              key_red: genPickupSprite('key_red'),
+            },
+            props: {
+              wet_floor: genPropSprite('wet_floor'),
+              office_chair: genPropSprite('office_chair'),
+            },
+          };
+        }
+
+        // =========================================================================
+        // 2. PROCEDURAL WEB AUDIO SYNTHESIZER
+        // =========================================================================
+        var audioEngine = (function () {
+          var ctx = null;
+          var masterGain = null;
+          var humGain = null;
+          var humOsc1 = null;
+          var humOsc2 = null;
+          var humFilter = null;
+          var noiseBuffer = null;
+          var volume = 0.65;
+          var started = false;
+
+          function init() {
+            if (ctx) {
+              if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+              return;
+            }
+            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            ctx = new AudioCtx();
+
+            masterGain = ctx.createGain();
+            masterGain.gain.value = volume;
+            masterGain.connect(ctx.destination);
+
+            var sr = ctx.sampleRate;
+            noiseBuffer = ctx.createBuffer(1, sr * 2, sr);
+            var data = noiseBuffer.getChannelData(0);
+            for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+            humGain = ctx.createGain();
+            humGain.gain.value = 0;
+            humFilter = ctx.createBiquadFilter();
+            humFilter.type = 'lowpass';
+            humFilter.frequency.value = 420;
+
+            humOsc1 = ctx.createOscillator();
+            humOsc1.type = 'sawtooth';
+            humOsc1.frequency.value = 60;
+
+            humOsc2 = ctx.createOscillator();
+            humOsc2.type = 'triangle';
+            humOsc2.frequency.value = 120.5;
+
+            var g1 = ctx.createGain();
+            g1.gain.value = 0.45;
+            var g2 = ctx.createGain();
+            g2.gain.value = 0.35;
+
+            humOsc1.connect(g1);
+            humOsc2.connect(g2);
+            g1.connect(humFilter);
+            g2.connect(humFilter);
+            humFilter.connect(humGain);
+            humGain.connect(masterGain);
+
+            humOsc1.start();
+            humOsc2.start();
+            started = true;
+          }
+
+          function setVolume(vol) {
+            volume = Math.max(0, Math.min(1, vol));
+            if (masterGain && ctx) {
+              masterGain.gain.setTargetAtTime(volume, ctx.currentTime, 0.03);
+            }
+          }
+
+          function setAmbientHum(active, lightIntensity, flickerFactor) {
+            if (!ctx || !humGain || !humFilter || !started) return;
+            var now = ctx.currentTime;
+            if (!active) {
+              humGain.gain.setTargetAtTime(0, now, 0.08);
+              return;
+            }
+            var target = 0.035 + lightIntensity * 0.065 * flickerFactor;
+            humGain.gain.setTargetAtTime(target, now, 0.06);
+            humFilter.frequency.setTargetAtTime(260 + flickerFactor * 280, now, 0.05);
+            if (humOsc1 && humOsc2) {
+              humOsc1.frequency.setTargetAtTime(59.5 + flickerFactor * 0.8, now, 0.04);
+              humOsc2.frequency.setTargetAtTime(119 + flickerFactor * 2.2, now, 0.04);
+            }
+          }
+
+          function playWeapon(weapon) {
+            if (!ctx || !masterGain || !noiseBuffer) return;
+            var now = ctx.currentTime;
+            if (weapon === 'crowbar') {
+              var src = ctx.createBufferSource();
+              src.buffer = noiseBuffer;
+              var f = ctx.createBiquadFilter();
+              f.type = 'bandpass';
+              f.frequency.setValueAtTime(900, now);
+              f.frequency.exponentialRampToValueAtTime(240, now + 0.14);
+              f.Q.value = 1.6;
+              var g = ctx.createGain();
+              g.gain.setValueAtTime(0.28, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+              src.connect(f);
+              f.connect(g);
+              g.connect(masterGain);
+              src.start(now);
+              src.stop(now + 0.17);
+              return;
+            }
+            if (weapon === 'pistol') {
+              var s2 = ctx.createBufferSource();
+              s2.buffer = noiseBuffer;
+              var f2 = ctx.createBiquadFilter();
+              f2.type = 'bandpass';
+              f2.frequency.setValueAtTime(1600, now);
+              f2.frequency.exponentialRampToValueAtTime(320, now + 0.18);
+              var g2 = ctx.createGain();
+              g2.gain.setValueAtTime(0.45, now);
+              g2.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+              s2.connect(f2);
+              f2.connect(g2);
+              g2.connect(masterGain);
+              s2.start(now);
+              s2.stop(now + 0.23);
+
+              var osc = ctx.createOscillator();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(220, now);
+              osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+              var og = ctx.createGain();
+              og.gain.setValueAtTime(0.45, now);
+              og.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+              osc.connect(og);
+              og.connect(masterGain);
+              osc.start(now);
+              osc.stop(now + 0.11);
+              return;
+            }
+            if (weapon === 'shotgun') {
+              var s3 = ctx.createBufferSource();
+              s3.buffer = noiseBuffer;
+              var f3 = ctx.createBiquadFilter();
+              f3.type = 'lowpass';
+              f3.frequency.setValueAtTime(2800, now);
+              f3.frequency.exponentialRampToValueAtTime(190, now + 0.42);
+              var g3 = ctx.createGain();
+              g3.gain.setValueAtTime(0.75, now);
+              g3.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+              s3.connect(f3);
+              f3.connect(g3);
+              g3.connect(masterGain);
+              s3.start(now);
+              s3.stop(now + 0.47);
+
+              var punch = ctx.createOscillator();
+              punch.type = 'sawtooth';
+              punch.frequency.setValueAtTime(140, now);
+              punch.frequency.exponentialRampToValueAtTime(34, now + 0.18);
+              var pg = ctx.createGain();
+              pg.gain.setValueAtTime(0.55, now);
+              pg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+              punch.connect(pg);
+              pg.connect(masterGain);
+              punch.start(now);
+              punch.stop(now + 0.21);
+
+              [0.32, 0.42].forEach(function (offset, idx) {
+                var clack = ctx.createBufferSource();
+                clack.buffer = noiseBuffer;
+                var cf = ctx.createBiquadFilter();
+                cf.type = 'bandpass';
+                cf.frequency.value = idx === 0 ? 1800 : 2300;
+                cf.Q.value = 3;
+                var cg = ctx.createGain();
+                cg.gain.setValueAtTime(0.16, now + offset);
+                cg.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.05);
+                clack.connect(cf);
+                cf.connect(cg);
+                cg.connect(masterGain);
+                clack.start(now + offset);
+                clack.stop(now + offset + 0.06);
+              });
+              return;
+            }
+            if (weapon === 'smg') {
+              var s4 = ctx.createBufferSource();
+              s4.buffer = noiseBuffer;
+              var f4 = ctx.createBiquadFilter();
+              f4.type = 'bandpass';
+              f4.frequency.setValueAtTime(1950, now);
+              f4.frequency.exponentialRampToValueAtTime(420, now + 0.09);
+              var g4 = ctx.createGain();
+              g4.gain.setValueAtTime(0.32, now);
+              g4.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+              s4.connect(f4);
+              f4.connect(g4);
+              g4.connect(masterGain);
+              s4.start(now);
+              s4.stop(now + 0.12);
+            }
+          }
+
+          function playMeleeHit() {
+            if (!ctx || !masterGain) return;
+            var now = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(48, now + 0.1);
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0.35, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.13);
+          }
+
+          function playFootstep() {
+            if (!ctx || !masterGain || !noiseBuffer) return;
+            var now = ctx.currentTime;
+            var src = ctx.createBufferSource();
+            src.buffer = noiseBuffer;
+            var filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 340;
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0.075, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            src.connect(filter);
+            filter.connect(g);
+            g.connect(masterGain);
+            src.start(now);
+            src.stop(now + 0.08);
+          }
+
+          function playDoor(locked) {
+            if (!ctx || !masterGain) return;
+            var now = ctx.currentTime;
+            if (locked) {
+              var osc = ctx.createOscillator();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(135, now);
+              osc.frequency.setValueAtTime(110, now + 0.09);
+              var g = ctx.createGain();
+              g.gain.setValueAtTime(0.22, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+              osc.connect(g);
+              g.connect(masterGain);
+              osc.start(now);
+              osc.stop(now + 0.24);
+              return;
+            }
+            if (noiseBuffer) {
+              var src = ctx.createBufferSource();
+              src.buffer = noiseBuffer;
+              var filter = ctx.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(420, now);
+              filter.frequency.linearRampToValueAtTime(180, now + 0.38);
+              var gd = ctx.createGain();
+              gd.gain.setValueAtTime(0.22, now);
+              gd.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+              src.connect(filter);
+              filter.connect(gd);
+              gd.connect(masterGain);
+              src.start(now);
+              src.stop(now + 0.44);
+            }
+          }
+
+          function playPickup(isKey) {
+            if (!ctx || !masterGain) return;
+            var now = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            osc.type = isKey ? 'square' : 'triangle';
+            osc.frequency.setValueAtTime(isKey ? 520 : 440, now);
+            osc.frequency.setValueAtTime(isKey ? 780 : 660, now + 0.06);
+            if (isKey) osc.frequency.setValueAtTime(1040, now + 0.12);
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0.18, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + (isKey ? 0.28 : 0.16));
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          }
+
+          function playFlashlightClick() {
+            if (!ctx || !masterGain) return;
+            var now = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(1400, now);
+            osc.frequency.exponentialRampToValueAtTime(500, now + 0.03);
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0.16, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.05);
+          }
+
+          function playPlayerHurt() {
+            if (!ctx || !masterGain) return;
+            var now = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(185, now);
+            osc.frequency.exponentialRampToValueAtTime(70, now + 0.2);
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0.32, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          }
+
+          function playEntityAlert(type) {
+            if (!ctx || !masterGain) return;
+            var now = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            var g = ctx.createGain();
+            if (type === 'bacteria') {
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(340, now);
+              osc.frequency.exponentialRampToValueAtTime(740, now + 0.14);
+              osc.frequency.exponentialRampToValueAtTime(210, now + 0.42);
+              g.gain.setValueAtTime(0.24, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            } else if (type === 'smiler') {
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(110, now);
+              osc.frequency.linearRampToValueAtTime(64, now + 0.5);
+              g.gain.setValueAtTime(0.28, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+            } else {
+              osc.type = 'square';
+              osc.frequency.setValueAtTime(190, now);
+              osc.frequency.exponentialRampToValueAtTime(125, now + 0.3);
+              g.gain.setValueAtTime(0.18, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+            }
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.55);
+          }
+
+          function playEntityDeath() {
+            if (!ctx || !masterGain) return;
+            var now = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.38);
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0.26, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.42);
+          }
+
+          return {
+            init: init,
+            setVolume: setVolume,
+            setAmbientHum: setAmbientHum,
+            playWeapon: playWeapon,
+            playMeleeHit: playMeleeHit,
+            playFootstep: playFootstep,
+            playDoor: playDoor,
+            playPickup: playPickup,
+            playFlashlightClick: playFlashlightClick,
+            playPlayerHurt: playPlayerHurt,
+            playEntityAlert: playEntityAlert,
+            playEntityDeath: playEntityDeath,
+          };
+        })();
+
+        // =========================================================================
+        // 3. FIXED CAMPAIGN LEVELS & PROCEDURAL INFINITE LABYRINTH GENERATOR
+        // =========================================================================
+        function parseAsciiLevel(bp) {
+          var height = bp.rows.length;
+          var width = bp.rows[0].length;
+          var grid = [];
+          var lights = [];
+          var enemies = [];
+          var pickups = [];
+          var props = [];
+          var playerStart = { x: 2.5, y: 2.5, angle: 0 };
+
+          for (var y = 0; y < height; y++) {
+            var row = bp.rows[y];
+            var gRow = [];
+            var lRow = [];
+            for (var x = 0; x < width; x++) {
+              var ch = row[x] || '#';
+              var wall = 0;
+              var light = x % 3 === 1 && y % 3 === 1 ? 2 : 1;
+
+              if (ch === '#') { wall = 1; light = 0; }
+              else if (ch === '%') { wall = 2; light = 0; }
+              else if (ch === '&') { wall = 3; light = 0; }
+              else if (ch === 'C') { wall = 7; light = 0; }
+              else if (ch === 'P') { wall = 8; light = 0; }
+              else if (ch === 'D') { wall = 9; light = 1; }
+              else if (ch === 'Y') { wall = 10; light = 1; }
+              else if (ch === 'R') { wall = 11; light = 1; }
+              else if (ch === 'E') { wall = 12; light = 2; }
+              else if (ch === '_') { light = 0; }
+              else if (ch === ',') { light = 1; }
+              else if (ch === '*') { light = 3; }
+              else if (ch === '!') { light = 4; }
+              else if (ch === 'S') { playerStart = { x: x + 0.5, y: y + 0.5, angle: 0 }; light = 2; }
+              else if (ch === 'b') { enemies.push({ type: 'bacteria', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === 's') { enemies.push({ type: 'smiler', x: x + 0.5, y: y + 0.5 }); light = 0; }
+              else if (ch === 'k') { enemies.push({ type: 'skinstealer', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === 'w') { pickups.push({ type: 'almond_water', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === '+') { pickups.push({ type: 'medkit', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === 'a') { pickups.push({ type: 'armor', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === 'm') { pickups.push({ type: 'bullets', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === 'h') { pickups.push({ type: 'shells', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === 't') { pickups.push({ type: 'battery', x: x + 0.5, y: y + 0.5 }); }
+              else if (ch === 'G') { pickups.push({ type: 'shotgun_pickup', x: x + 0.5, y: y + 0.5 }); light = 2; }
+              else if (ch === 'M') { pickups.push({ type: 'smg_pickup', x: x + 0.5, y: y + 0.5 }); light = 2; }
+              else if (ch === 'y') { pickups.push({ type: 'key_yellow', x: x + 0.5, y: y + 0.5 }); light = 2; }
+              else if (ch === 'r') { pickups.push({ type: 'key_red', x: x + 0.5, y: y + 0.5 }); light = 2; }
+              else if (ch === 'W') { props.push({ type: 'wet_floor', x: x + 0.5, y: y + 0.5, blocking: false }); }
+              else if (ch === 'O') { props.push({ type: 'office_chair', x: x + 0.5, y: y + 0.5, blocking: true }); }
+
+              gRow.push(wall);
+              lRow.push(light);
+            }
+            grid.push(gRow);
+            lights.push(lRow);
+          }
+
+          return {
+            id: bp.id,
+            code: bp.code,
+            name: bp.name,
+            subtitle: bp.subtitle,
+            theme: bp.theme,
+            fogColor: bp.fogColor,
+            ambientBase: bp.ambientBase,
+            grid: grid,
+            lights: lights,
+            playerStart: playerStart,
+            enemies: enemies,
+            pickups: pickups,
+            props: props,
+          };
+        }
+
+        var LEVELS = [
+          parseAsciiLevel({
+            id: 0,
+            code: 'NÍVEL 0',
+            name: 'O Saguão Infinito',
+            subtitle: 'Setor Mono-Amarelo · Umidade 92% · Anomalias Detectadas',
+            theme: 'yellow',
+            fogColor: [18, 16, 8],
+            ambientBase: 0.24,
+            rows: [
+              '########################',
+              '#S..W....P....*..b....%#',
+              '#...m....P.......m....##',
+              '#..P..P..#..P....P..w.##',
+              '#........D.....W......%#',
+              '###D######..########D###',
+              '#..w..#..b..*...#..s__&#',
+              '#..O..#.........D._t__&#',
+              '#..G..#..P...P..#.__y_&#',
+              '#..h..#....b....#._s__&#',
+              '###D###..P...P..####&###',
+              '#....*....b......!....%#',
+              '#..P...P.....P...P..W.##',
+              '#........m............%#',
+              '###D######Y#######D#####',
+              '#__s..#...a...h..#..k..#',
+              '#__m..#..P....P..D..w..#',
+              '#__+..D....b.....#..h..#',
+              '#__t..#..O....b..#..r..#',
+              '###&######R#############',
+              '#.....*...k...b..w..+..E',
+              '########################',
+            ],
+          }),
+          parseAsciiLevel({
+            id: 1,
+            code: 'NÍVEL 0.2',
+            name: 'Setor Remodelado',
+            subtitle: 'Falha Elétrica Crítica · Corredores Instáveis',
+            theme: 'ruined',
+            fogColor: [14, 13, 8],
+            ambientBase: 0.16,
+            rows: [
+              '########################',
+              '#S..*..W..%....m....b.&#',
+              '#..P......D..P.....P..&#',
+              '#.....h...#..w..b.....&#',
+              '####D###..#.....###D####',
+              '#__s___#..%..*..#..O..w#',
+              '#__M___D.....k..D..h...#',
+              '#__m___#..P.....#..b..+#',
+              '#__t___&..b..a..#..y...#',
+              '####&#####D########D####',
+              '#.....!......*.....!..,#',
+              '#.P...P...P.....P..P..,#',
+              '#..b......W...k....b..,#',
+              '#.....m......h........,#',
+              '###Y#######D#######&####',
+              '#..a..#__s___s__#..w..,#',
+              '#..+..D__h___m__#..k..,#',
+              '#..b..#__t___r__D..b..,#',
+              '#.....#_________#..h..,#',
+              '###################R####',
+              '#..k..*..b...w..+......E',
+              '########################',
+            ],
+          }),
+          parseAsciiLevel({
+            id: 2,
+            code: 'NÍVEL 1',
+            name: 'Zona Habitável',
+            subtitle: 'Galpão Subterrâneo · Concreto Úmido · Saída Async',
+            theme: 'concrete',
+            fogColor: [10, 12, 11],
+            ambientBase: 0.14,
+            rows: [
+              'CCCCCCCCCCCCCCCCCCCCCCCC',
+              'CS..W..m..C..b..*...w..C',
+              'C......h..D.....P......C',
+              'C..P..P...C..k.....h..+C',
+              'C.........C....a.......C',
+              'CCCDCCCCCC..CCCCCCCDCCCC',
+              'C__s__C..*..b...*..C__yC',
+              'C__M__D............D__sC',
+              'C__m__C..P..O..P...C__tC',
+              'C__w__C....k...b...C__hC',
+              'CCCDCCCCC..P..P..CCCDCCC',
+              'C....!....b....s.....!.C',
+              'C..P...P.....P....P....C',
+              'C..h.....W......m.....kC',
+              'CCCYCCCCCC..CCCCCCCDCCCC',
+              'C..+..b...D..k..a..C__sC',
+              'C..w......C.....b..D__rC',
+              'C..m..P...C..h.....C__+C',
+              'CCCCRCCCCCCCCCCCCCCCCCCC',
+              'C..k..*...b...s...w..h.C',
+              'C.....!......k.........E',
+              'CCCCCCCCCCCCCCCCCCCCCCCC',
+            ],
+          }),
+        ];
+
+        function createRng(seed) {
+          var a = seed >>> 0;
+          return function () {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            var t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        function generateProceduralLevel(depth, baseSeed) {
+          if (depth === undefined) depth = 1;
+          var actualSeed =
+            typeof baseSeed === 'number' && !isNaN(baseSeed)
+              ? Math.abs(Math.floor(baseSeed))
+              : Math.floor(Math.random() * 899999 + 100000);
+
+          var sectorSeed = (actualSeed ^ (depth * 2654435761)) >>> 0;
+          var rand = createRng(sectorSeed);
+
+          var W = 33;
+          var H = 33;
+          var grid = [];
+          var lights = [];
+          var dampMap = [];
+          var x, y;
+
+          for (y = 0; y < H; y++) {
+            var gRow = [];
+            var lRow = [];
+            var dRow = [];
+            for (x = 0; x < W; x++) {
+              var r = rand();
+              if (x === 0 || y === 0 || x === W - 1 || y === H - 1) gRow.push(1);
+              else if (r < 0.62) gRow.push(1);
+              else if (r < 0.9) gRow.push(2);
+              else gRow.push(3);
+              lRow.push(0);
+              dRow.push(0);
+            }
+            grid.push(gRow);
+            lights.push(lRow);
+            dampMap.push(dRow);
+          }
+
+          var rooms = [];
+          for (var i = 0; i < 44; i++) {
+            var rw = (2 + Math.floor(rand() * 3)) * 2 + 1;
+            var rh = (2 + Math.floor(rand() * 3)) * 2 + 1;
+            var rx = 1 + Math.floor(rand() * Math.floor((W - rw - 1) / 2)) * 2;
+            var ry = 1 + Math.floor(rand() * Math.floor((H - rh - 1) / 2)) * 2;
+
+            var overlaps = false;
+            for (var k = 0; k < rooms.length; k++) {
+              var o = rooms[k];
+              if (rx < o.x + o.w + 1 && rx + rw + 1 > o.x && ry < o.y + o.h + 1 && ry + rh + 1 > o.y) {
+                overlaps = true;
+                break;
+              }
+            }
+            if (overlaps) continue;
+
+            var kr = rand();
+            var kind =
+              rooms.length === 0
+                ? 'lobby'
+                : kr < 0.34
+                  ? 'lobby'
+                  : kr < 0.62
+                    ? 'office'
+                    : kr < 0.84
+                      ? 'flooded'
+                      : 'dark_storage';
+
+            var room = {
+              x: rx,
+              y: ry,
+              w: rw,
+              h: rh,
+              cx: rx + Math.floor(rw / 2),
+              cy: ry + Math.floor(rh / 2),
+              kind: kind,
+            };
+            rooms.push(room);
+
+            for (y = ry; y < ry + rh; y++) {
+              for (x = rx; x < rx + rw; x++) {
+                grid[y][x] = 0;
+                if (kind === 'flooded' || rand() < 0.16) dampMap[y][x] = 1;
+              }
+            }
+
+            if ((kind === 'lobby' || kind === 'flooded') && rw >= 7 && rh >= 7) {
+              for (var py = ry + 2; py < ry + rh - 1; py += 2) {
+                for (var px = rx + 2; px < rx + rw - 1; px += 2) {
+                  if (px === room.cx && py === room.cy) continue;
+                  if (rand() < 0.78) grid[py][px] = 8;
+                }
+              }
+            }
+          }
+
+          var dirs = [
+            [0, -2],
+            [2, 0],
+            [0, 2],
+            [-2, 0],
+          ];
+          for (var sy = 1; sy < H - 1; sy += 2) {
+            for (var sx = 1; sx < W - 1; sx += 2) {
+              if (grid[sy][sx] !== 0) {
+                var stack = [[sx, sy]];
+                grid[sy][sx] = 0;
+                while (stack.length > 0) {
+                  var top = stack[stack.length - 1];
+                  var cx = top[0];
+                  var cy = top[1];
+                  var shuffled = dirs.slice().sort(function () {
+                    return rand() - 0.5;
+                  });
+                  var carved = false;
+                  for (var d = 0; d < shuffled.length; d++) {
+                    var nx = cx + shuffled[d][0];
+                    var ny = cy + shuffled[d][1];
+                    if (nx >= 1 && nx < W - 1 && ny >= 1 && ny < H - 1 && grid[ny][nx] > 0) {
+                      grid[cy + shuffled[d][1] / 2][cx + shuffled[d][0] / 2] = 0;
+                      grid[ny][nx] = 0;
+                      if (rand() < 0.22) {
+                        dampMap[cy + shuffled[d][1] / 2][cx + shuffled[d][0] / 2] = 1;
+                        dampMap[ny][nx] = 1;
+                      }
+                      stack.push([nx, ny]);
+                      carved = true;
+                      break;
+                    }
+                  }
+                  if (!carved) stack.pop();
+                }
+              }
+            }
+          }
+
+          var comp = [];
+          for (y = 0; y < H; y++) comp.push(new Array(W).fill(-1));
+          var compCount = 0;
+          var cardDirs = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ];
+
+          for (y = 1; y < H - 1; y++) {
+            for (x = 1; x < W - 1; x++) {
+              if (grid[y][x] === 0 && comp[y][x] === -1) {
+                var id = compCount++;
+                var q = [[x, y]];
+                comp[y][x] = id;
+                while (q.length > 0) {
+                  var cur = q.shift();
+                  for (var cd = 0; cd < cardDirs.length; cd++) {
+                    var qnx = cur[0] + cardDirs[cd][0];
+                    var qny = cur[1] + cardDirs[cd][1];
+                    if (
+                      qnx > 0 &&
+                      qnx < W - 1 &&
+                      qny > 0 &&
+                      qny < H - 1 &&
+                      grid[qny][qnx] === 0 &&
+                      comp[qny][qnx] === -1
+                    ) {
+                      comp[qny][qnx] = id;
+                      q.push([qnx, qny]);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          var parent = [];
+          for (i = 0; i < compCount; i++) parent.push(i);
+          function find(u) {
+            return parent[u] === u ? u : (parent[u] = find(parent[u]));
+          }
+          function union(a, b) {
+            var ra = find(a);
+            var rb = find(b);
+            if (ra !== rb) {
+              parent[ra] = rb;
+              return true;
+            }
+            return false;
+          }
+
+          var connectors = [];
+          for (y = 2; y < H - 2; y++) {
+            for (x = 2; x < W - 2; x++) {
+              if (grid[y][x] >= 1 && grid[y][x] <= 3) {
+                if (grid[y][x - 1] === 0 && grid[y][x + 1] === 0 && grid[y - 1][x] > 0 && grid[y + 1][x] > 0) {
+                  connectors.push({ x: x, y: y, a: comp[y][x - 1], b: comp[y][x + 1] });
+                }
+                if (grid[y - 1][x] === 0 && grid[y + 1][x] === 0 && grid[y][x - 1] > 0 && grid[y][x + 1] > 0) {
+                  connectors.push({ x: x, y: y, a: comp[y - 1][x], b: comp[y + 1][x] });
+                }
+              }
+            }
+          }
+          connectors.sort(function () {
+            return rand() - 0.5;
+          });
+
+          for (i = 0; i < connectors.length; i++) {
+            var c = connectors[i];
+            if (c.a === -1 || c.b === -1) continue;
+            var merged = union(c.a, c.b);
+            if (merged || rand() < 0.08) {
+              grid[c.y][c.x] = rand() < 0.35 ? 9 : 0;
+            }
+          }
+
+          for (y = 1; y < H - 1; y++) {
+            for (x = 1; x < W - 1; x++) {
+              if (grid[y][x] !== 0 && grid[y][x] !== 9) continue;
+              var insideDark = false;
+              for (k = 0; k < rooms.length; k++) {
+                var rm = rooms[k];
+                if (x >= rm.x && x < rm.x + rm.w && y >= rm.y && y < rm.y + rm.h && rm.kind === 'dark_storage') {
+                  insideDark = true;
+                  break;
+                }
+              }
+              if (insideDark) {
+                lights[y][x] = 0;
+                continue;
+              }
+              if (x % 3 === 1 && y % 3 === 1) {
+                var fRoll = rand();
+                var flickerChance = Math.min(0.42, 0.16 + depth * 0.04);
+                if (fRoll < flickerChance * 0.35) lights[y][x] = 4;
+                else if (fRoll < flickerChance) lights[y][x] = 3;
+                else lights[y][x] = 2;
+              } else {
+                lights[y][x] = 1;
+              }
+              if (dampMap[y][x] === 0 && rand() < 0.08) dampMap[y][x] = 1;
+            }
+          }
+
+          var startRoom = rooms[0] || { cx: 1, cy: 1 };
+          var playerStart = { x: startRoom.cx + 0.5, y: startRoom.cy + 0.5, angle: 0 };
+          lights[startRoom.cy][startRoom.cx] = 2;
+
+          var distGrid = [];
+          for (y = 0; y < H; y++) distGrid.push(new Array(W).fill(-1));
+          var bfsQueue = [[startRoom.cx, startRoom.cy]];
+          distGrid[startRoom.cy][startRoom.cx] = 0;
+          var openTiles = [];
+
+          while (bfsQueue.length > 0) {
+            var bCur = bfsQueue.shift();
+            var bx = bCur[0];
+            var by = bCur[1];
+            var bd = distGrid[by][bx];
+            if (bd > 2) openTiles.push({ x: bx, y: by, dist: bd });
+
+            for (cd = 0; cd < cardDirs.length; cd++) {
+              var bnx = bx + cardDirs[cd][0];
+              var bny = by + cardDirs[cd][1];
+              if (bnx <= 0 || bnx >= W - 1 || bny <= 0 || bny >= H - 1) continue;
+              if (distGrid[bny][bnx] !== -1) continue;
+              if (grid[bny][bnx] === 0 || grid[bny][bnx] === 9) {
+                distGrid[bny][bnx] = bd + 1;
+                bfsQueue.push([bnx, bny]);
+              }
+            }
+          }
+
+          openTiles.sort(function (a, b) {
+            return b.dist - a.dist;
+          });
+
+          var exitPlaced = false;
+          for (i = 0; i < openTiles.length; i++) {
+            var tile = openTiles[i];
+            for (cd = 0; cd < cardDirs.length; cd++) {
+              var wx = tile.x + cardDirs[cd][0];
+              var wy = tile.y + cardDirs[cd][1];
+              if (wx === 0 || wy === 0 || wx === W - 1 || wy === H - 1) {
+                grid[wy][wx] = 12;
+                lights[tile.y][tile.x] = 2;
+                exitPlaced = true;
+                break;
+              }
+            }
+            if (exitPlaced) break;
+          }
+
+          if (!exitPlaced && openTiles.length > 0) {
+            var far = openTiles[0];
+            for (cd = 0; cd < cardDirs.length; cd++) {
+              var fwx = far.x + cardDirs[cd][0];
+              var fwy = far.y + cardDirs[cd][1];
+              if (grid[fwy][fwx] >= 1 && grid[fwy][fwx] <= 3) {
+                grid[fwy][fwx] = 12;
+                lights[far.y][far.x] = 2;
+                exitPlaced = true;
+                break;
+              }
+            }
+          }
+
+          var enemies = [];
+          var pickups = [];
+          var props = [];
+          var occupied = {};
+          occupied[startRoom.cx + ',' + startRoom.cy] = true;
+
+          function reserveTile(tx, ty) {
+            var k = tx + ',' + ty;
+            if (occupied[k] || grid[ty][tx] !== 0) return false;
+            occupied[k] = true;
+            return true;
+          }
+
+          var nearTiles = openTiles.filter(function (t) {
+            return t.dist >= 5 && t.dist <= 16;
+          });
+          if (nearTiles.length > 0) {
+            var wt = nearTiles[Math.floor(rand() * nearTiles.length)];
+            if (reserveTile(wt.x, wt.y)) {
+              pickups.push({
+                type:
+                  depth === 1
+                    ? 'shotgun_pickup'
+                    : depth === 2
+                      ? 'smg_pickup'
+                      : rand() < 0.5
+                        ? 'shotgun_pickup'
+                        : 'smg_pickup',
+                x: wt.x + 0.5,
+                y: wt.y + 0.5,
+              });
+            }
+          }
+
+          for (i = 0; i < rooms.length; i++) {
+            var rItem = rooms[i];
+            if (rItem.kind === 'flooded' && reserveTile(rItem.cx, rItem.cy)) {
+              props.push({ type: 'wet_floor', x: rItem.cx + 0.5, y: rItem.cy + 0.5, blocking: false });
+            } else if (rItem.kind === 'office' && reserveTile(rItem.cx, rItem.cy)) {
+              props.push({ type: 'office_chair', x: rItem.cx + 0.5, y: rItem.cy + 0.5, blocking: true });
+            }
+          }
+
+          var pickupPool = [
+            'almond_water',
+            'almond_water',
+            'bullets',
+            'bullets',
+            'shells',
+            'battery',
+            'medkit',
+            'armor',
+          ];
+          var pickupCount = 14 + Math.min(8, depth * 2);
+          for (i = 0; i < pickupCount && openTiles.length > 0; i++) {
+            var pt = openTiles[Math.floor(rand() * openTiles.length)];
+            if (reserveTile(pt.x, pt.y)) {
+              pickups.push({
+                type: pickupPool[Math.floor(rand() * pickupPool.length)],
+                x: pt.x + 0.5,
+                y: pt.y + 0.5,
+              });
+            }
+          }
+
+          var enemyTarget = Math.min(28, 11 + depth * 3);
+          var safeTiles = openTiles.filter(function (t) {
+            return t.dist >= 7;
+          });
+          for (i = 0; i < enemyTarget && safeTiles.length > 0; i++) {
+            var et = safeTiles[Math.floor(rand() * safeTiles.length)];
+            if (!reserveTile(et.x, et.y)) continue;
+            var isDark = lights[et.y][et.x] === 0;
+            var er = rand();
+            var eType;
+            if (isDark && er < 0.72) eType = 'smiler';
+            else if (er < 0.55) eType = 'bacteria';
+            else if (er < 0.8) eType = 'smiler';
+            else eType = 'skinstealer';
+            enemies.push({ type: eType, x: et.x + 0.5, y: et.y + 0.5 });
+          }
+
+          return {
+            id: 100 + depth,
+            code: 'LABIRINTO ∞-' + depth,
+            name: 'Setor Procedural #' + actualSeed,
+            subtitle: 'Profundidade ' + depth + ' · Salas Amarelas · Carpete Úmido',
+            theme: 'yellow',
+            fogColor: [18, 16, 8],
+            ambientBase: Math.max(0.12, 0.24 - (depth - 1) * 0.02),
+            grid: grid,
+            lights: lights,
+            dampMap: dampMap,
+            isProcedural: true,
+            seed: actualSeed,
+            depth: depth,
+            playerStart: playerStart,
+            enemies: enemies,
+            pickups: pickups,
+            props: props,
+          };
+        }
+
+        // =========================================================================
+        // 4. WEAPON SPECS & VIEWMODEL RENDERER
+        // =========================================================================
+        var WEAPON_SPECS = {
+          crowbar: {
+            id: 'crowbar',
+            slot: 1,
+            name: 'Pé de Cabra',
+            ammoType: 'none',
+            ammoCost: 0,
+            damage: 34,
+            pellets: 1,
+            spread: 0.02,
+            cooldown: 0.36,
+            range: 1.55,
+          },
+          pistol: {
+            id: 'pistol',
+            slot: 2,
+            name: 'Pistola 9mm',
+            ammoType: 'bullets',
+            ammoCost: 1,
+            damage: 24,
+            pellets: 1,
+            spread: 0.015,
+            cooldown: 0.25,
+            range: 24,
+          },
+          shotgun: {
+            id: 'shotgun',
+            slot: 3,
+            name: 'Escopeta Pump',
+            ammoType: 'shells',
+            ammoCost: 1,
+            damage: 16,
+            pellets: 7,
+            spread: 0.085,
+            cooldown: 0.72,
+            range: 16,
+          },
+          smg: {
+            id: 'smg',
+            slot: 4,
+            name: 'Submetralhadora',
+            ammoType: 'bullets',
+            ammoCost: 1,
+            damage: 17,
+            pellets: 1,
+            spread: 0.045,
+            cooldown: 0.1,
+            range: 22,
+          },
+        };
+
+        function drawMuzzleFlash(ctx, x, y, r) {
+          ctx.save();
+          var grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+          grad.addColorStop(0, 'rgba(255, 255, 235, 0.98)');
+          grad.addColorStop(0.35, 'rgba(255, 210, 75, 0.9)');
+          grad.addColorStop(0.75, 'rgba(235, 110, 25, 0.45)');
+          grad.addColorStop(1, 'rgba(200, 60, 10, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 245, 165, 0.92)';
+          ctx.fillRect(x - r * 0.85, y - 3, r * 1.7, 6);
+          ctx.fillRect(x - 3, y - r * 0.85, 6, r * 1.7);
+          ctx.restore();
+        }
+
+        function renderWeaponViewmodel(ctx, w, h, player, sectorBrightness) {
+          var bobX = Math.cos(player.bobPhase) * 14 * player.bobAmount;
+          var bobY = Math.abs(Math.sin(player.bobPhase)) * 12 * player.bobAmount;
+          var light = Math.min(
+            1,
+            Math.max(0.28, sectorBrightness + player.muzzleFlash * 0.8 + (player.flashlightOn ? 0.25 : 0))
+          );
+          var shade = function (hr, hg, hb) {
+            return (
+              'rgb(' +
+              Math.min(255, Math.round(hr * light)) +
+              ',' +
+              Math.min(255, Math.round(hg * light)) +
+              ',' +
+              Math.min(255, Math.round(hb * light)) +
+              ')'
+            );
+          };
+
+          ctx.save();
+          var scale = Math.max(1, w / 480);
+          ctx.scale(scale, scale);
+          var vw = w / scale;
+          var vh = h / scale;
+          var anim = player.weaponAnim;
+          var recoilY = Math.sin(anim * Math.PI) * 26;
+          var cx = vw * 0.5 + bobX;
+          var baseY = vh + bobY * 0.7;
+
+          if (player.currentWeapon === 'crowbar') {
+            var swingX = Math.sin(anim * Math.PI) * -95;
+            var swingY = Math.sin(anim * Math.PI) * 35;
+            var rot = -0.25 - Math.sin(anim * Math.PI) * 1.15;
+            ctx.translate(cx + 95 + swingX, baseY - 20 + swingY);
+            ctx.rotate(rot);
+            ctx.fillStyle = shade(208, 172, 42);
+            ctx.fillRect(-18, -32, 34, 58);
+            ctx.fillStyle = shade(38, 40, 42);
+            ctx.fillRect(-14, -44, 26, 20);
+            ctx.fillStyle = shade(165, 34, 30);
+            ctx.fillRect(-8, -145, 14, 125);
+            ctx.fillStyle = shade(205, 52, 46);
+            ctx.fillRect(-6, -145, 5, 125);
+            ctx.fillStyle = shade(180, 184, 188);
+            ctx.fillRect(-26, -158, 34, 16);
+            ctx.fillRect(-30, -146, 12, 16);
+          } else if (player.currentWeapon === 'pistol') {
+            ctx.translate(cx + 12 + anim * 6, baseY + recoilY * 0.85);
+            if (player.muzzleFlash > 0.25) drawMuzzleFlash(ctx, -2, -126, 26 * player.muzzleFlash);
+            ctx.fillStyle = shade(204, 168, 40);
+            ctx.fillRect(-24, -48, 44, 58);
+            ctx.fillStyle = shade(44, 46, 48);
+            ctx.fillRect(-18, -56, 32, 24);
+            ctx.fillStyle = shade(66, 70, 74);
+            ctx.fillRect(-14, -108, 28, 56);
+            ctx.fillStyle = shade(96, 102, 106);
+            ctx.fillRect(-10, -112, 20, 48);
+            ctx.fillStyle = shade(24, 26, 28);
+            ctx.fillRect(-5, -116, 10, 8);
+            ctx.fillStyle = shade(210, 210, 190);
+            ctx.fillRect(-11, -114, 3, 4);
+            ctx.fillRect(8, -114, 3, 4);
+            ctx.fillRect(-2, -115, 4, 4);
+          } else if (player.currentWeapon === 'shotgun') {
+            var pumpShift =
+              anim > 0.2 && anim < 0.7 ? Math.sin(((anim - 0.2) / 0.5) * Math.PI) * 16 : 0;
+            ctx.translate(cx + 8, baseY + recoilY * 1.1 + pumpShift * 0.4);
+            if (player.muzzleFlash > 0.25) drawMuzzleFlash(ctx, 0, -140, 44 * player.muzzleFlash);
+            ctx.fillStyle = shade(200, 164, 38);
+            ctx.fillRect(-38, -68 + pumpShift, 28, 72);
+            ctx.fillStyle = shade(52, 56, 60);
+            ctx.fillRect(-16, -132, 32, 86);
+            ctx.fillStyle = shade(88, 92, 96);
+            ctx.fillRect(-11, -136, 22, 82);
+            ctx.fillStyle = shade(20, 22, 24);
+            ctx.fillRect(-7, -138, 14, 8);
+            ctx.fillStyle = shade(118, 68, 34);
+            ctx.fillRect(-15, -92 + pumpShift, 30, 34);
+            ctx.fillStyle = shade(84, 46, 22);
+            for (var ry = -88; ry < -62; ry += 6) {
+              ctx.fillRect(-15, ry + pumpShift, 30, 2);
+            }
+            ctx.fillStyle = shade(108, 62, 30);
+            ctx.fillRect(-14, -46, 28, 52);
+          } else if (player.currentWeapon === 'smg') {
+            var jitterX = anim > 0.1 ? (Math.random() - 0.5) * 6 : 0;
+            ctx.translate(cx + 18 + jitterX, baseY + recoilY * 0.65);
+            if (player.muzzleFlash > 0.2) drawMuzzleFlash(ctx, -4, -124, 32 * player.muzzleFlash);
+            ctx.fillStyle = shade(202, 166, 38);
+            ctx.fillRect(-32, -52, 54, 60);
+            ctx.fillStyle = shade(42, 45, 48);
+            ctx.fillRect(-14, -118, 28, 70);
+            ctx.fillStyle = shade(72, 76, 80);
+            ctx.fillRect(-8, -122, 16, 66);
+            ctx.fillStyle = shade(34, 36, 38);
+            ctx.fillRect(-26, -78, 14, 24);
+            ctx.fillStyle = shade(110, 114, 118);
+            ctx.fillRect(-5, -126, 10, 5);
+          }
+          ctx.restore();
+        }
+
+        // =========================================================================
+        // 5. RAYCASTER ENGINE
+        // =========================================================================
+        function BackroomsDoomEngine(settings) {
+          this.atlas = buildTextureAtlas();
+          this.levelIndex = 0;
+          this.level = null;
+          this.grid = [];
+          this.mapW = 0;
+          this.mapH = 0;
+          this.staticLight = new Float32Array(0);
+          this.liveLight = new Float32Array(0);
+          this.discovered = new Uint8Array(0);
+
+          this.doors = new Map();
+          this.enemies = [];
+          this.pickups = [];
+          this.props = [];
+          this.particles = [];
+          this.player = null;
+
+          this.elapsedSeconds = 0;
+          this.statusMessage = null;
+          this.statusTimer = 0;
+          this.faceTimer = 0;
+          this.faceLook = 'normal';
+
+          this.fbWidth = 480;
+          this.fbHeight = 270;
+          this.offCanvas = document.createElement('canvas');
+          this.offCtx = this.offCanvas.getContext('2d', { alpha: false });
+          this.imageData = null;
+          this.buf32 = null;
+          this.zBuffer = null;
+
+          this.keysDown = {};
+          this.firing = false;
+          this.footstepTimer = 0;
+          this.globalTime = 0;
+
+          this.onLevelClear = null;
+          this.onPlayerDeath = null;
+          this.onVictory = null;
+
+          this.applyResolution(settings.resolutionScale);
+          this.loadLevel(0, true);
+        }
+
+        BackroomsDoomEngine.prototype.applyResolution = function (scale) {
+          if (scale === 'retro') {
+            this.fbWidth = 320;
+            this.fbHeight = 180;
+          } else if (scale === 'hd') {
+            this.fbWidth = 640;
+            this.fbHeight = 360;
+          } else {
+            this.fbWidth = 480;
+            this.fbHeight = 270;
+          }
+          this.offCanvas.width = this.fbWidth;
+          this.offCanvas.height = this.fbHeight;
+          this.imageData = this.offCtx.createImageData(this.fbWidth, this.fbHeight);
+          this.buf32 = new Uint32Array(this.imageData.data.buffer);
+          this.zBuffer = new Float32Array(this.fbWidth);
+        };
+
+        BackroomsDoomEngine.prototype.loadLevel = function (index, resetPlayer) {
+          this.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
+          this.initLevelData(LEVELS[this.levelIndex], !!resetPlayer);
+        };
+
+        BackroomsDoomEngine.prototype.loadProceduralLevel = function (depth, seed, resetPlayer) {
+          var procLevel = generateProceduralLevel(depth, seed);
+          this.levelIndex = 0;
+          this.initLevelData(procLevel, !!resetPlayer);
+        };
+
+        BackroomsDoomEngine.prototype.initLevelData = function (levelDef, resetPlayer) {
+          this.level = levelDef;
+          this.mapH = levelDef.grid.length;
+          this.mapW = levelDef.grid[0].length;
+          this.grid = levelDef.grid.map(function (row) {
+            return row.slice();
+          });
+          this.staticLight = new Float32Array(this.mapW * this.mapH);
+          this.liveLight = new Float32Array(this.mapW * this.mapH);
+          this.discovered = new Uint8Array(this.mapW * this.mapH);
+
+          this.doors.clear();
+          for (var y = 0; y < this.mapH; y++) {
+            for (var x = 0; x < this.mapW; x++) {
+              var v = this.grid[y][x];
+              if (v >= 9 && v <= 12) {
+                this.doors.set(x + ',' + y, {
+                  tx: x,
+                  ty: y,
+                  openProgress: 0,
+                  opening: false,
+                  closing: false,
+                  timer: 0,
+                  locked: v === 10 ? 'yellow' : v === 11 ? 'red' : 'none',
+                  isExit: v === 12,
+                });
+              }
+            }
+          }
+
+          var self = this;
+          this.enemies = levelDef.enemies.map(function (e, i) {
+            return self.createEnemy(i + 1, e.type, e.x, e.y);
+          });
+          this.pickups = levelDef.pickups.map(function (p, i) {
+            return {
+              id: i + 1,
+              type: p.type,
+              x: p.x,
+              y: p.y,
+              collected: false,
+              bobOffset: Math.random() * Math.PI * 2,
+            };
+          });
+          this.props = levelDef.props.map(function (pr, i) {
+            return {
+              id: i + 1,
+              type: pr.type,
+              x: pr.x,
+              y: pr.y,
+              blocking: !!pr.blocking,
+            };
+          });
+          this.particles = [];
+
+          if (resetPlayer || !this.player) {
+            this.player = {
+              x: levelDef.playerStart.x,
+              y: levelDef.playerStart.y,
+              angle: levelDef.playerStart.angle,
+              pitch: 0,
+              vx: 0,
+              vy: 0,
+              hp: 100,
+              maxHp: 100,
+              armor: 25,
+              maxArmor: 100,
+              battery: 100,
+              flashlightOn: false,
+              bullets: 24,
+              shells: 6,
+              weapons: { crowbar: true, pistol: true, shotgun: false, smg: false },
+              currentWeapon: 'pistol',
+              weaponCooldown: 0,
+              weaponAnim: 0,
+              muzzleFlash: 0,
+              bobPhase: 0,
+              bobAmount: 0,
+              keys: { yellow: false, red: false },
+              damageFlash: 0,
+              pickupFlash: 0,
+              kills: 0,
+            };
+            this.elapsedSeconds = 0;
+          } else {
+            this.player.x = levelDef.playerStart.x;
+            this.player.y = levelDef.playerStart.y;
+            this.player.angle = levelDef.playerStart.angle;
+            this.player.pitch = 0;
+            this.player.keys = { yellow: false, red: false };
+            this.player.damageFlash = 0;
+            this.player.pickupFlash = 0;
+          }
+
+          this.computeStaticLightMap();
+          this.setMessage(levelDef.code + ': ' + levelDef.name.toUpperCase(), 4);
+        };
+
+        BackroomsDoomEngine.prototype.createEnemy = function (id, type, x, y) {
+          if (type === 'bacteria') {
+            return {
+              id: id,
+              type: type,
+              x: x,
+              y: y,
+              hp: 75,
+              maxHp: 75,
+              speed: 2.35,
+              radius: 0.28,
+              damage: 14,
+              attackRange: 1.05,
+              attackCooldown: 0,
+              state: 'idle',
+              animTimer: Math.random() * 2,
+              painTimer: 0,
+              alerted: false,
+              hitFlash: 0,
+              lastSeenX: x,
+              lastSeenY: y,
+            };
+          }
+          if (type === 'smiler') {
+            return {
+              id: id,
+              type: type,
+              x: x,
+              y: y,
+              hp: 55,
+              maxHp: 55,
+              speed: 2.75,
+              radius: 0.26,
+              damage: 18,
+              attackRange: 1.15,
+              attackCooldown: 0,
+              state: 'idle',
+              animTimer: Math.random() * 2,
+              painTimer: 0,
+              alerted: false,
+              hitFlash: 0,
+              lastSeenX: x,
+              lastSeenY: y,
+            };
+          }
+          return {
+            id: id,
+            type: type,
+            x: x,
+            y: y,
+            hp: 130,
+            maxHp: 130,
+            speed: 1.75,
+            radius: 0.32,
+            damage: 20,
+            attackRange: 1.1,
+            attackCooldown: 0,
+            state: 'idle',
+            animTimer: Math.random() * 2,
+            painTimer: 0,
+            alerted: false,
+            hitFlash: 0,
+            lastSeenX: x,
+            lastSeenY: y,
+          };
+        };
+
+        BackroomsDoomEngine.prototype.computeStaticLightMap = function () {
+          this.staticLight.fill(this.level.ambientBase);
+          for (var sy = 0; sy < this.mapH; sy++) {
+            for (var sx = 0; sx < this.mapW; sx++) {
+              var lt = this.level.lights[sy][sx];
+              if (lt === 2) this.addLightRadius(this.staticLight, sx, sy, 0.72, 3.2);
+              else if (lt === 1) this.addLightRadius(this.staticLight, sx, sy, 0.14, 1.5);
+              else if (lt === 0 && this.grid[sy][sx] === 0) {
+                var idx = sy * this.mapW + sx;
+                this.staticLight[idx] = Math.min(this.staticLight[idx], 0.05);
+              }
+            }
+          }
+        };
+
+        BackroomsDoomEngine.prototype.addLightRadius = function (arr, lx, ly, strength, radius) {
+          var rCeil = Math.ceil(radius);
+          for (var dy = -rCeil; dy <= rCeil; dy++) {
+            for (var dx = -rCeil; dx <= rCeil; dx++) {
+              var tx = lx + dx;
+              var ty = ly + dy;
+              if (tx < 0 || tx >= this.mapW || ty < 0 || ty >= this.mapH) continue;
+              var d = Math.hypot(dx, dy);
+              if (d > radius) continue;
+              var falloff = 1 - d / radius;
+              var idx = ty * this.mapW + tx;
+              arr[idx] = Math.min(1.0, arr[idx] + strength * falloff * falloff);
+            }
+          }
+        };
+
+        BackroomsDoomEngine.prototype.updateDynamicLights = function () {
+          this.liveLight.set(this.staticLight);
+          var flickerSample = 1.0;
+
+          for (var y = 0; y < this.mapH; y++) {
+            for (var x = 0; x < this.mapW; x++) {
+              var lt = this.level.lights[y][x];
+              if (lt === 3 || lt === 4) {
+                var seed = x * 13.7 + y * 29.3;
+                var t = this.globalTime * (lt === 4 ? 19 : 9.5) + seed;
+                var wave = Math.sin(t) * Math.sin(t * 2.7 + 1.3) * Math.cos(t * 5.1);
+                var on = lt === 4 ? wave > 0.15 : wave > -0.25;
+                this.addLightRadius(this.liveLight, x, y, on ? 0.68 : 0.03, 2.8);
+                var dPlayer = Math.hypot(x + 0.5 - this.player.x, y + 0.5 - this.player.y);
+                if (dPlayer < 4.5) flickerSample = on ? 1.35 : 0.45;
+              }
+            }
+          }
+
+          if (this.player.muzzleFlash > 0.05) {
+            this.addLightRadius(
+              this.liveLight,
+              Math.floor(this.player.x),
+              Math.floor(this.player.y),
+              this.player.muzzleFlash * 0.65,
+              4.2
+            );
+          }
+
+          var pIdx = Math.floor(this.player.y) * this.mapW + Math.floor(this.player.x);
+          var localLight = this.liveLight[pIdx];
+          if (localLight === undefined) localLight = 0.3;
+          audioEngine.setAmbientHum(true, localLight, flickerSample);
+        };
+
+        BackroomsDoomEngine.prototype.setMessage = function (msg, duration) {
+          this.statusMessage = msg;
+          this.statusTimer = duration !== undefined ? duration : 2.8;
+        };
+
+        BackroomsDoomEngine.prototype.rotatePlayer = function (dx, dy, sensitivity) {
+          var sens = 0.0022 * sensitivity;
+          this.player.angle += dx * sens;
+          this.player.pitch = Math.max(-75, Math.min(75, this.player.pitch - dy * sens * 140));
+        };
+
+        BackroomsDoomEngine.prototype.switchWeapon = function (id) {
+          if (!this.player.weapons[id]) return;
+          if (this.player.currentWeapon === id) return;
+          this.player.currentWeapon = id;
+          this.player.weaponAnim = 0.35;
+          this.player.weaponCooldown = 0.2;
+          this.setMessage(WEAPON_SPECS[id].name.toUpperCase(), 1.3);
+        };
+
+        BackroomsDoomEngine.prototype.toggleFlashlight = function () {
+          if (this.player.battery <= 0 && !this.player.flashlightOn) {
+            this.setMessage('BATERIA DA LANTERNA ESGOTADA', 1.8);
+            audioEngine.playFlashlightClick();
+            return;
+          }
+          this.player.flashlightOn = !this.player.flashlightOn;
+          audioEngine.playFlashlightClick();
+        };
+
+        BackroomsDoomEngine.prototype.tryInteract = function () {
+          var cos = Math.cos(this.player.angle);
+          var sin = Math.sin(this.player.angle);
+          for (var dist = 0.6; dist <= 1.5; dist += 0.3) {
+            var tx = Math.floor(this.player.x + cos * dist);
+            var ty = Math.floor(this.player.y + sin * dist);
+            var door = this.doors.get(tx + ',' + ty);
+            if (door) {
+              if (door.isExit) {
+                audioEngine.playDoor(false);
+                if (this.level.isProcedural) {
+                  if (this.onLevelClear) this.onLevelClear(this.levelIndex);
+                } else if (this.levelIndex >= LEVELS.length - 1) {
+                  if (this.onVictory) this.onVictory();
+                } else {
+                  if (this.onLevelClear) this.onLevelClear(this.levelIndex);
+                }
+                return;
+              }
+              if (door.locked === 'yellow' && !this.player.keys.yellow) {
+                audioEngine.playDoor(true);
+                this.setMessage('REQUER CARTÃO ASYNC AMARELO', 2.4);
+                return;
+              }
+              if (door.locked === 'red' && !this.player.keys.red) {
+                audioEngine.playDoor(true);
+                this.setMessage('REQUER CARTÃO ASYNC VERMELHO', 2.4);
+                return;
+              }
+              if (door.locked !== 'none') {
+                this.setMessage(
+                  'PORTA DESTRANCADA (' + (door.locked === 'yellow' ? 'AMARELO' : 'VERMELHO') + ')',
+                  2.0
+                );
+                door.locked = 'none';
+              }
+              if (!door.opening && door.openProgress < 0.9) {
+                door.opening = true;
+                door.closing = false;
+                audioEngine.playDoor(false);
+              }
+              return;
+            }
+          }
+        };
+
+        BackroomsDoomEngine.prototype.update = function (dt) {
+          var cDt = Math.min(0.05, dt);
+          this.globalTime += cDt;
+          this.elapsedSeconds += cDt;
+
+          if (this.statusTimer > 0) {
+            this.statusTimer -= cDt;
+            if (this.statusTimer <= 0) this.statusMessage = null;
+          }
+
+          this.faceTimer -= cDt;
+          if (this.faceTimer <= 0) {
+            this.faceTimer = 1.2 + Math.random() * 2.2;
+            var r = Math.random();
+            this.faceLook = r < 0.35 ? 'lookLeft' : r < 0.7 ? 'lookRight' : 'normal';
+          }
+
+          this.updatePlayer(cDt);
+          this.updateDoors(cDt);
+          this.updateWeapons(cDt);
+          this.updatePickups();
+          this.updateEnemies(cDt);
+          this.updateParticles(cDt);
+          this.updateDynamicLights();
+
+          var px = Math.floor(this.player.x);
+          var py = Math.floor(this.player.y);
+          for (var dy = -3; dy <= 3; dy++) {
+            for (var dx = -3; dx <= 3; dx++) {
+              var tx = px + dx;
+              var ty = py + dy;
+              if (tx >= 0 && tx < this.mapW && ty >= 0 && ty < this.mapH) {
+                this.discovered[ty * this.mapW + tx] = 1;
+              }
+            }
+          }
+        };
+
+        BackroomsDoomEngine.prototype.updatePlayer = function (dt) {
+          var p = this.player;
+          if (this.keysDown['ArrowLeft']) p.angle -= 2.5 * dt;
+          if (this.keysDown['ArrowRight']) p.angle += 2.5 * dt;
+
+          var moveForward = 0;
+          var moveStrafe = 0;
+          if (this.keysDown['KeyW'] || this.keysDown['ArrowUp']) moveForward += 1;
+          if (this.keysDown['KeyS'] || this.keysDown['ArrowDown']) moveForward -= 1;
+          if (this.keysDown['KeyA']) moveStrafe -= 1;
+          if (this.keysDown['KeyD']) moveStrafe += 1;
+
+          var sprinting = !!(this.keysDown['ShiftLeft'] || this.keysDown['ShiftRight']);
+          var maxSpeed = sprinting ? 4.4 : 2.95;
+
+          var cos = Math.cos(p.angle);
+          var sin = Math.sin(p.angle);
+          var wishX = cos * moveForward - sin * moveStrafe;
+          var wishY = sin * moveForward + cos * moveStrafe;
+          var len = Math.hypot(wishX, wishY);
+          if (len > 0.001) {
+            wishX /= len;
+            wishY /= len;
+          }
+
+          var accel = Math.min(1, 16 * dt);
+          p.vx += (wishX * maxSpeed - p.vx) * accel;
+          p.vy += (wishY * maxSpeed - p.vy) * accel;
+
+          var nextX = p.x + p.vx * dt;
+          var nextY = p.y + p.vy * dt;
+          var r = 0.24;
+
+          if (!this.isBlocked(nextX, p.y, r)) p.x = nextX;
+          else p.vx = 0;
+
+          if (!this.isBlocked(p.x, nextY, r)) p.y = nextY;
+          else p.vy = 0;
+
+          var speed = Math.hypot(p.vx, p.vy);
+          p.bobAmount += (Math.min(1, speed / 3.2) - p.bobAmount) * Math.min(1, dt * 10);
+          if (speed > 0.35) {
+            p.bobPhase += dt * (sprinting ? 12.5 : 8.5);
+            this.footstepTimer -= dt;
+            if (this.footstepTimer <= 0) {
+              audioEngine.playFootstep();
+              this.footstepTimer = sprinting ? 0.31 : 0.44;
+            }
+          }
+
+          if (p.flashlightOn) {
+            p.battery = Math.max(0, p.battery - dt * 2.2);
+            if (p.battery <= 0) {
+              p.flashlightOn = false;
+              audioEngine.playFlashlightClick();
+              this.setMessage('BATERIA ESGOTADA', 2.0);
+            }
+          } else {
+            p.battery = Math.min(100, p.battery + dt * 0.6);
+          }
+
+          p.damageFlash = Math.max(0, p.damageFlash - dt * 2.6);
+          p.pickupFlash = Math.max(0, p.pickupFlash - dt * 3.0);
+          p.muzzleFlash = Math.max(0, p.muzzleFlash - dt * 10);
+        };
+
+        BackroomsDoomEngine.prototype.isBlocked = function (x, y, r) {
+          var pts = [
+            [x - r, y - r],
+            [x + r, y - r],
+            [x - r, y + r],
+            [x + r, y + r],
+          ];
+          for (var i = 0; i < pts.length; i++) {
+            var tx = Math.floor(pts[i][0]);
+            var ty = Math.floor(pts[i][1]);
+            if (tx < 0 || tx >= this.mapW || ty < 0 || ty >= this.mapH) return true;
+            var cell = this.grid[ty][tx];
+            if (cell > 0) {
+              if (cell >= 9 && cell <= 12) {
+                var door = this.doors.get(tx + ',' + ty);
+                if (door && door.openProgress > 0.72) continue;
+              }
+              return true;
+            }
+          }
+          for (var j = 0; j < this.props.length; j++) {
+            var pr = this.props[j];
+            if (pr.blocking && Math.hypot(pr.x - x, pr.y - y) < r + 0.25) return true;
+          }
+          return false;
+        };
+
+        BackroomsDoomEngine.prototype.updateDoors = function (dt) {
+          var self = this;
+          this.doors.forEach(function (door) {
+            if (door.opening) {
+              door.openProgress += dt * 1.9;
+              if (door.openProgress >= 1) {
+                door.openProgress = 1;
+                door.opening = false;
+                door.timer = 4.2;
+              }
+            } else if (door.openProgress >= 1 && !door.isExit) {
+              door.timer -= dt;
+              if (door.timer <= 0) {
+                var dist = Math.hypot(self.player.x - (door.tx + 0.5), self.player.y - (door.ty + 0.5));
+                var enemyNear = self.enemies.some(function (e) {
+                  return e.state !== 'dead' && Math.hypot(e.x - (door.tx + 0.5), e.y - (door.ty + 0.5)) < 0.9;
+                });
+                if (dist > 0.85 && !enemyNear) {
+                  door.closing = true;
+                  audioEngine.playDoor(false);
+                } else {
+                  door.timer = 1.0;
+                }
+              }
+            } else if (door.closing) {
+              door.openProgress -= dt * 1.6;
+              if (door.openProgress <= 0) {
+                door.openProgress = 0;
+                door.closing = false;
+              }
+            }
+          });
+        };
+
+        BackroomsDoomEngine.prototype.updateWeapons = function (dt) {
+          var p = this.player;
+          p.weaponCooldown = Math.max(0, p.weaponCooldown - dt);
+          p.weaponAnim = Math.max(0, p.weaponAnim - dt * 3.5);
+          if (this.firing && p.weaponCooldown <= 0) {
+            this.fireCurrentWeapon();
+          }
+        };
+
+        BackroomsDoomEngine.prototype.fireCurrentWeapon = function () {
+          var p = this.player;
+          var spec = WEAPON_SPECS[p.currentWeapon];
+
+          if (spec.ammoType === 'bullets' && p.bullets < spec.ammoCost) {
+            this.setMessage('SEM MUNIÇÃO! TROCANDO PARA PÉ DE CABRA', 1.8);
+            p.currentWeapon = 'crowbar';
+            return;
+          }
+          if (spec.ammoType === 'shells' && p.shells < spec.ammoCost) {
+            this.setMessage('SEM CARTUCHOS! TROCANDO ARMA', 1.8);
+            p.currentWeapon = p.bullets > 0 ? 'pistol' : 'crowbar';
+            return;
+          }
+
+          if (spec.ammoType === 'bullets') p.bullets -= spec.ammoCost;
+          if (spec.ammoType === 'shells') p.shells -= spec.ammoCost;
+
+          p.weaponCooldown = spec.cooldown;
+          p.weaponAnim = 1.0;
+          if (spec.id !== 'crowbar') p.muzzleFlash = 1.0;
+          audioEngine.playWeapon(spec.id);
+
+          if (spec.id !== 'crowbar') {
+            for (var k = 0; k < this.enemies.length; k++) {
+              var e = this.enemies[k];
+              if (e.state === 'dead') continue;
+              if (Math.hypot(e.x - p.x, e.y - p.y) < 9.5 && !e.alerted) {
+                e.alerted = true;
+                e.state = 'chase';
+              }
+            }
+          }
+
+          var hitAny = false;
+          for (var i = 0; i < spec.pellets; i++) {
+            var spreadAngle = p.angle + (Math.random() - 0.5) * spec.spread * 2;
+            var res = this.castHitscanRay(p.x, p.y, spreadAngle, spec.range);
+            if (res.enemy) {
+              hitAny = true;
+              this.damageEnemy(res.enemy, spec.damage, spreadAngle);
+              this.spawnParticles(res.hitX, res.hitY, 0.5, packABGR(190, 28, 28), 5);
+            } else if (res.hitWall) {
+              this.spawnParticles(res.hitX, res.hitY, 0.5, packABGR(220, 200, 110), 4);
+            }
+          }
+
+          if (spec.id === 'crowbar' && hitAny) audioEngine.playMeleeHit();
+        };
+
+        BackroomsDoomEngine.prototype.castHitscanRay = function (ox, oy, angle, maxRange) {
+          var dx = Math.cos(angle);
+          var dy = Math.sin(angle);
+          var wallDist = maxRange;
+
+          for (var d = 0.1; d < maxRange; d += 0.05) {
+            var tx = Math.floor(ox + dx * d);
+            var ty = Math.floor(oy + dy * d);
+            if (tx < 0 || tx >= this.mapW || ty < 0 || ty >= this.mapH) {
+              wallDist = d;
+              break;
+            }
+            var cell = this.grid[ty][tx];
+            if (cell > 0) {
+              if (cell >= 9 && cell <= 12) {
+                var door = this.doors.get(tx + ',' + ty);
+                if (door && door.openProgress > 0.72) continue;
+              }
+              wallDist = d;
+              break;
+            }
+          }
+
+          var bestEnemy = null;
+          var bestDist = wallDist;
+          for (var i = 0; i < this.enemies.length; i++) {
+            var e = this.enemies[i];
+            if (e.state === 'dead') continue;
+            var ex = e.x - ox;
+            var ey = e.y - oy;
+            var proj = ex * dx + ey * dy;
+            if (proj <= 0 || proj >= bestDist) continue;
+            var perpSq = ex * ex + ey * ey - proj * proj;
+            var hitRadius = e.radius * 1.35;
+            if (perpSq <= hitRadius * hitRadius) {
+              bestDist = proj;
+              bestEnemy = e;
+            }
+          }
+
+          return {
+            enemy: bestEnemy,
+            hitWall: bestEnemy === null && wallDist < maxRange,
+            hitX: ox + dx * (bestDist - 0.05),
+            hitY: oy + dy * (bestDist - 0.05),
+          };
+        };
+
+        BackroomsDoomEngine.prototype.damageEnemy = function (enemy, dmg, shotAngle) {
+          enemy.hp -= dmg;
+          enemy.hitFlash = 1.0;
+          enemy.alerted = true;
+          var kx = Math.cos(shotAngle) * 0.14;
+          var ky = Math.sin(shotAngle) * 0.14;
+          if (!this.isBlocked(enemy.x + kx, enemy.y + ky, enemy.radius)) {
+            enemy.x += kx;
+            enemy.y += ky;
+          }
+          if (enemy.hp <= 0) {
+            enemy.hp = 0;
+            enemy.state = 'dead';
+            this.player.kills += 1;
+            audioEngine.playEntityDeath();
+            this.spawnParticles(enemy.x, enemy.y, 0.45, packABGR(25, 22, 20), 14);
+          } else {
+            enemy.state = 'pain';
+            enemy.painTimer = 0.18;
+          }
+        };
+
+        BackroomsDoomEngine.prototype.updatePickups = function () {
+          var p = this.player;
+          for (var i = 0; i < this.pickups.length; i++) {
+            var item = this.pickups[i];
+            if (item.collected) continue;
+            if (Math.hypot(item.x - p.x, item.y - p.y) < 0.65) {
+              if (this.applyPickup(item.type)) {
+                item.collected = true;
+                p.pickupFlash = 1.0;
+              }
+            }
+          }
+        };
+
+        BackroomsDoomEngine.prototype.applyPickup = function (type) {
+          var p = this.player;
+          if (type === 'almond_water') {
+            if (p.hp >= p.maxHp && p.battery >= 100) return false;
+            p.hp = Math.min(p.maxHp, p.hp + 25);
+            p.battery = Math.min(100, p.battery + 15);
+            this.setMessage('ÁGUA DE AMÊNDOA (+25 VIDA / +15 BATERIA)', 2.2);
+            audioEngine.playPickup(false);
+            return true;
+          }
+          if (type === 'medkit') {
+            if (p.hp >= p.maxHp) return false;
+            p.hp = Math.min(p.maxHp, p.hp + 45);
+            this.setMessage('KIT MÉDICO ASYNC (+45 VIDA)', 2.0);
+            audioEngine.playPickup(false);
+            return true;
+          }
+          if (type === 'armor') {
+            if (p.armor >= p.maxArmor) return false;
+            p.armor = Math.min(p.maxArmor, p.armor + 50);
+            this.setMessage('COLETE HAZMAT (+50 PROTEÇÃO)', 2.0);
+            audioEngine.playPickup(false);
+            return true;
+          }
+          if (type === 'bullets') {
+            p.bullets += 18;
+            this.setMessage('MUNIÇÃO 9MM (+18 BALAS)', 1.8);
+            audioEngine.playPickup(false);
+            return true;
+          }
+          if (type === 'shells') {
+            p.shells += 6;
+            this.setMessage('CARTUCHOS CALIBRE 12 (+6)', 1.8);
+            audioEngine.playPickup(false);
+            return true;
+          }
+          if (type === 'battery') {
+            if (p.battery >= 100) return false;
+            p.battery = Math.min(100, p.battery + 50);
+            this.setMessage('BATERIA INDUSTRIAL (+50%)', 1.8);
+            audioEngine.playPickup(false);
+            return true;
+          }
+          if (type === 'shotgun_pickup') {
+            p.weapons.shotgun = true;
+            p.shells += 8;
+            p.currentWeapon = 'shotgun';
+            this.setMessage('ESCOPETA PUMP OBTIDA!', 2.6);
+            audioEngine.playPickup(true);
+            return true;
+          }
+          if (type === 'smg_pickup') {
+            p.weapons.smg = true;
+            p.bullets += 32;
+            p.currentWeapon = 'smg';
+            this.setMessage('SUBMETRALHADORA MP5 OBTIDA!', 2.6);
+            audioEngine.playPickup(true);
+            return true;
+          }
+          if (type === 'key_yellow') {
+            p.keys.yellow = true;
+            this.setMessage('CARTÃO DE ACESSO AMARELO OBTIDO!', 2.8);
+            audioEngine.playPickup(true);
+            return true;
+          }
+          if (type === 'key_red') {
+            p.keys.red = true;
+            this.setMessage('CARTÃO DE ACESSO VERMELHO OBTIDO!', 2.8);
+            audioEngine.playPickup(true);
+            return true;
+          }
+          return false;
+        };
+
+        BackroomsDoomEngine.prototype.updateEnemies = function (dt) {
+          var p = this.player;
+          for (var i = 0; i < this.enemies.length; i++) {
+            var e = this.enemies[i];
+            if (e.state === 'dead') continue;
+            e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
+            e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+            e.animTimer += dt * 5.2;
+
+            if (e.state === 'pain') {
+              e.painTimer -= dt;
+              if (e.painTimer <= 0) e.state = 'chase';
+              continue;
+            }
+
+            var dist = Math.hypot(p.x - e.x, p.y - e.y);
+            var canSee = dist < 11.5 && this.hasLineOfSight(e.x, e.y, p.x, p.y);
+
+            if (canSee) {
+              if (!e.alerted) {
+                e.alerted = true;
+                audioEngine.playEntityAlert(e.type);
+              }
+              e.lastSeenX = p.x;
+              e.lastSeenY = p.y;
+              e.state = dist <= e.attackRange ? 'attack' : 'chase';
+            } else if (!e.alerted) {
+              e.state = 'idle';
+              continue;
+            }
+
+            if (e.state === 'attack') {
+              if (dist > e.attackRange * 1.2) {
+                e.state = 'chase';
+              } else if (e.attackCooldown <= 0) {
+                e.attackCooldown = e.type === 'smiler' ? 0.85 : 1.05;
+                this.damagePlayer(e.damage);
+              }
+              continue;
+            }
+
+            var targetX = canSee ? p.x : e.lastSeenX;
+            var targetY = canSee ? p.y : e.lastSeenY;
+            var tx = targetX - e.x;
+            var ty = targetY - e.y;
+            var tDist = Math.hypot(tx, ty);
+            if (tDist > 0.25) {
+              var vx = (tx / tDist) * e.speed * dt;
+              var vy = (ty / tDist) * e.speed * dt;
+              if (!this.isBlocked(e.x + vx, e.y, e.radius)) e.x += vx;
+              if (!this.isBlocked(e.x, e.y + vy, e.radius)) e.y += vy;
+            }
+          }
+        };
+
+        BackroomsDoomEngine.prototype.hasLineOfSight = function (x0, y0, x1, y1) {
+          var dx = x1 - x0;
+          var dy = y1 - y0;
+          var dist = Math.hypot(dx, dy);
+          var steps = Math.ceil(dist / 0.2);
+          for (var i = 1; i < steps; i++) {
+            var t = i / steps;
+            var tx = Math.floor(x0 + dx * t);
+            var ty = Math.floor(y0 + dy * t);
+            if (tx < 0 || tx >= this.mapW || ty < 0 || ty >= this.mapH) return false;
+            var cell = this.grid[ty][tx];
+            if (cell > 0) {
+              if (cell >= 9 && cell <= 12) {
+                var door = this.doors.get(tx + ',' + ty);
+                if (door && door.openProgress > 0.6) continue;
+              }
+              return false;
+            }
+          }
+          return true;
+        };
+
+        BackroomsDoomEngine.prototype.damagePlayer = function (dmg) {
+          var p = this.player;
+          var absorbed = 0;
+          if (p.armor > 0) {
+            absorbed = Math.min(p.armor, Math.round(dmg * 0.45));
+            p.armor -= absorbed;
+          }
+          p.hp = Math.max(0, p.hp - (dmg - absorbed));
+          p.damageFlash = 1.0;
+          audioEngine.playPlayerHurt();
+          if (p.hp <= 0 && this.onPlayerDeath) {
+            this.onPlayerDeath();
+          }
+        };
+
+        BackroomsDoomEngine.prototype.spawnParticles = function (x, y, z, color, count) {
+          for (var i = 0; i < count; i++) {
+            this.particles.push({
+              x: x,
+              y: y,
+              z: z,
+              vx: (Math.random() - 0.5) * 2.2,
+              vy: (Math.random() - 0.5) * 2.2,
+              vz: (Math.random() - 0.3) * 1.8,
+              color: color,
+              life: 0.35 + Math.random() * 0.25,
+            });
+          }
+        };
+
+        BackroomsDoomEngine.prototype.updateParticles = function (dt) {
+          for (var i = this.particles.length - 1; i >= 0; i--) {
+            var pt = this.particles[i];
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              this.particles.splice(i, 1);
+              continue;
+            }
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.z += pt.vz * dt;
+            pt.vz -= 4.5 * dt;
+            if (pt.z < 0.05) pt.z = 0.05;
+          }
+        };
+
+        BackroomsDoomEngine.prototype.render = function (targetCanvas, showAutomap) {
+          var W = this.fbWidth;
+          var H = this.fbHeight;
+          var buf = this.buf32;
+          var p = this.player;
+
+          var dirX = Math.cos(p.angle);
+          var dirY = Math.sin(p.angle);
+          var fov = 0.68;
+          var planeX = -dirY * fov;
+          var planeY = dirX * fov;
+
+          var horizon = Math.floor(H / 2 + p.pitch);
+          var floorTex = this.level.theme === 'concrete' ? this.atlas.floorConcrete : this.atlas.floorCarpet;
+          var floorDampTex = this.atlas.floorCarpetDamp;
+          var dampMap = this.level.dampMap;
+          var ceilAcoustic = this.atlas.ceilAcoustic;
+          var ceilLightOn = this.atlas.ceilLightOn;
+          var ceilLightOff = this.atlas.ceilLightOff;
+          var fogR = this.level.fogColor[0];
+          var fogG = this.level.fogColor[1];
+          var fogB = this.level.fogColor[2];
+
+          // 1. FLOOR & CEILING CASTING
+          var rayDirX0 = dirX - planeX;
+          var rayDirY0 = dirY - planeY;
+          var rayDirX1 = dirX + planeX;
+          var rayDirY1 = dirY + planeY;
+          var posZ = 0.5 * H;
+          var x, y;
+
+          for (y = 0; y < H; y++) {
+            var isFloor = y > horizon;
+            var pRow = isFloor ? y - horizon : horizon - y;
+            if (pRow === 0) {
+              buf.fill(packABGR(fogR, fogG, fogB), y * W, y * W + W);
+              continue;
+            }
+            var rowDist = posZ / pRow;
+            var stepX = (rowDist * (rayDirX1 - rayDirX0)) / W;
+            var stepY = (rowDist * (rayDirY1 - rayDirY0)) / W;
+            var floorX = p.x + rowDist * rayDirX0;
+            var floorY = p.y + rowDist * rayDirY0;
+            var fogFactor = Math.max(0, Math.min(1, 1 - rowDist / 12.5));
+            var flashDistBoost = p.flashlightOn ? Math.max(0, 1 - rowDist / 8.5) : 0;
+            var rowOff = y * W;
+
+            for (x = 0; x < W; x++) {
+              var cellX = Math.floor(floorX);
+              var cellY = Math.floor(floorY);
+              var tx = ((floorX * TEX_SIZE) | 0) & (TEX_SIZE - 1);
+              var ty = ((floorY * TEX_SIZE) | 0) & (TEX_SIZE - 1);
+
+              var tileLight = this.level.ambientBase;
+              var hasLightFixture = false;
+              var fixtureLit = false;
+              var isDampTile = false;
+
+              if (cellX >= 0 && cellX < this.mapW && cellY >= 0 && cellY < this.mapH) {
+                tileLight = this.liveLight[cellY * this.mapW + cellX];
+                if (dampMap && dampMap[cellY][cellX] === 1) isDampTile = true;
+                var lt = this.level.lights[cellY][cellX];
+                if (lt === 2) {
+                  hasLightFixture = true;
+                  fixtureLit = true;
+                } else if (lt === 3 || lt === 4) {
+                  hasLightFixture = true;
+                  fixtureLit = tileLight > 0.35;
+                }
+              }
+
+              var screenCenter = 1 - Math.abs((x / W) * 2 - 1) * 1.45;
+              var flashCone = flashDistBoost * Math.max(0, screenCenter) * 0.85;
+              var shade = Math.min(1.15, (tileLight + flashCone) * fogFactor + 0.04 * fogFactor);
+
+              var sample;
+              if (isFloor) {
+                sample = (isDampTile && this.level.theme !== 'concrete' ? floorDampTex : floorTex)[ty * TEX_SIZE + tx];
+              } else {
+                if (hasLightFixture) {
+                  var cTex = fixtureLit ? ceilLightOn : ceilLightOff;
+                  sample = cTex[ty * TEX_SIZE + tx];
+                  if (fixtureLit && tx > 10 && tx < 53 && ty > 16 && ty < 47) {
+                    var er = Math.min(255, ((sample & 0xff) * (0.45 + 0.55 * fogFactor) + fogR * (1 - fogFactor)) | 0);
+                    var eg = Math.min(255, (((sample >> 8) & 0xff) * (0.45 + 0.55 * fogFactor) + fogG * (1 - fogFactor)) | 0);
+                    var eb = Math.min(255, (((sample >> 16) & 0xff) * (0.45 + 0.55 * fogFactor) + fogB * (1 - fogFactor)) | 0);
+                    buf[rowOff + x] = packABGR(er, eg, eb);
+                    floorX += stepX;
+                    floorY += stepY;
+                    continue;
+                  }
+                } else {
+                  sample = ceilAcoustic[ty * TEX_SIZE + tx];
+                }
+              }
+
+              var sr = sample & 0xff;
+              var sg = (sample >> 8) & 0xff;
+              var sb = (sample >> 16) & 0xff;
+              buf[rowOff + x] = packABGR(
+                Math.min(255, sr * shade + fogR * (1 - fogFactor)) | 0,
+                Math.min(255, sg * shade + fogG * (1 - fogFactor)) | 0,
+                Math.min(255, sb * shade + fogB * (1 - fogFactor)) | 0
+              );
+              floorX += stepX;
+              floorY += stepY;
+            }
+          }
+
+          // 2. WALL DDA RAYCASTING
+          for (x = 0; x < W; x++) {
+            var cameraX = (2 * x) / W - 1;
+            var rayDirX = dirX + planeX * cameraX;
+            var rayDirY = dirY + planeY * cameraX;
+
+            var mapX = Math.floor(p.x);
+            var mapY = Math.floor(p.y);
+            var deltaDistX = rayDirX === 0 ? 1e30 : Math.abs(1 / rayDirX);
+            var deltaDistY = rayDirY === 0 ? 1e30 : Math.abs(1 / rayDirY);
+            var stepWX = 0, stepWY = 0, sideDistX = 0, sideDistY = 0;
+
+            if (rayDirX < 0) {
+              stepWX = -1;
+              sideDistX = (p.x - mapX) * deltaDistX;
+            } else {
+              stepWX = 1;
+              sideDistX = (mapX + 1.0 - p.x) * deltaDistX;
+            }
+            if (rayDirY < 0) {
+              stepWY = -1;
+              sideDistY = (p.y - mapY) * deltaDistY;
+            } else {
+              stepWY = 1;
+              sideDistY = (mapY + 1.0 - p.y) * deltaDistY;
+            }
+
+            var hit = 0, side = 0, doorOffset = 0, hitCellX = mapX, hitCellY = mapY;
+            for (var step = 0; step < 48; step++) {
+              if (sideDistX < sideDistY) {
+                sideDistX += deltaDistX;
+                mapX += stepWX;
+                side = 0;
+              } else {
+                sideDistY += deltaDistY;
+                mapY += stepWY;
+                side = 1;
+              }
+              if (mapX < 0 || mapX >= this.mapW || mapY < 0 || mapY >= this.mapH) {
+                hit = 1;
+                break;
+              }
+              var cell = this.grid[mapY][mapX];
+              if (cell > 0) {
+                if (cell >= 9 && cell <= 12) {
+                  var door = this.doors.get(mapX + ',' + mapY);
+                  var openAmt = door ? door.openProgress : 0;
+                  var tmpDist = side === 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY;
+                  var wx = side === 0 ? p.y + tmpDist * rayDirY : p.x + tmpDist * rayDirX;
+                  wx -= Math.floor(wx);
+                  if (wx < openAmt) continue;
+                  doorOffset = openAmt;
+                }
+                hit = cell;
+                hitCellX = mapX;
+                hitCellY = mapY;
+                break;
+              }
+            }
+
+            var perpWallDist = Math.max(0.05, side === 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY);
+            this.zBuffer[x] = perpWallDist;
+
+            var lineHeight = Math.floor(H / perpWallDist);
+            var drawStart = Math.max(0, Math.floor(-lineHeight / 2 + horizon));
+            var drawEnd = Math.min(H - 1, Math.floor(lineHeight / 2 + horizon));
+
+            var wallX = side === 0 ? p.y + perpWallDist * rayDirY : p.x + perpWallDist * rayDirX;
+            wallX -= Math.floor(wallX);
+            wallX = Math.max(0, Math.min(0.999, wallX - doorOffset));
+
+            var wTexX = Math.floor(wallX * TEX_SIZE);
+            if (side === 0 && rayDirX > 0) wTexX = TEX_SIZE - wTexX - 1;
+            if (side === 1 && rayDirY < 0) wTexX = TEX_SIZE - wTexX - 1;
+            wTexX = Math.max(0, Math.min(TEX_SIZE - 1, wTexX));
+
+            var litTileX = side === 0 ? hitCellX - stepWX : hitCellX;
+            var litTileY = side === 1 ? hitCellY - stepWY : hitCellY;
+            var wLight = this.level.ambientBase;
+            if (litTileX >= 0 && litTileX < this.mapW && litTileY >= 0 && litTileY < this.mapH) {
+              wLight = this.liveLight[litTileY * this.mapW + litTileX];
+            }
+
+            var wFog = Math.max(0, Math.min(1, 1 - perpWallDist / 12.5));
+            var sideDim = side === 1 ? 0.82 : 1.0;
+            var cBoost = 1 - Math.abs(cameraX) * 1.4;
+            var fBoost = p.flashlightOn ? Math.max(0, 1 - perpWallDist / 9.0) * Math.max(0, cBoost) * 0.85 : 0;
+            var wShade = Math.min(1.15, (wLight + fBoost) * sideDim * wFog + 0.04 * wFog);
+
+            var wallTex = this.atlas.walls[hit] || this.atlas.walls[1];
+            var stepTex = TEX_SIZE / lineHeight;
+            var texPos = (drawStart - horizon + lineHeight / 2) * stepTex;
+
+            for (y = drawStart; y <= drawEnd; y++) {
+              var wTexY = (texPos | 0) & (TEX_SIZE - 1);
+              texPos += stepTex;
+              var wSample = wallTex[wTexY * TEX_SIZE + wTexX];
+              buf[y * W + x] = packABGR(
+                Math.min(255, (wSample & 0xff) * wShade + fogR * (1 - wFog)) | 0,
+                Math.min(255, ((wSample >> 8) & 0xff) * wShade + fogG * (1 - wFog)) | 0,
+                Math.min(255, ((wSample >> 16) & 0xff) * wShade + fogB * (1 - wFog)) | 0
+              );
+            }
+          }
+
+          // 3. Z-BUFFERED SPRITES
+          var sprites = [];
+          var i;
+          for (i = 0; i < this.enemies.length; i++) {
+            var e = this.enemies[i];
+            var fIdx = e.state === 'dead' ? 3 : e.state === 'attack' ? 2 : Math.floor(e.animTimer) % 2;
+            sprites.push({
+              x: e.x,
+              y: e.y,
+              distSq: (e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y),
+              tex: this.atlas.enemies[e.type][fIdx],
+              scale: e.type === 'smiler' ? 0.85 : 1.0,
+              zOffset: 0,
+              selfLit: e.type === 'smiler' && e.state !== 'dead' ? 0.92 : e.state === 'attack' ? 0.35 : 0,
+              hitFlash: e.hitFlash,
+            });
+          }
+          for (i = 0; i < this.pickups.length; i++) {
+            var item = this.pickups[i];
+            if (item.collected) continue;
+            sprites.push({
+              x: item.x,
+              y: item.y,
+              distSq: (item.x - p.x) * (item.x - p.x) + (item.y - p.y) * (item.y - p.y),
+              tex: this.atlas.pickups[item.type],
+              scale: 0.72,
+              zOffset: 0.14 + Math.sin(this.globalTime * 3.5 + item.bobOffset) * 0.04,
+              selfLit: item.type === 'key_yellow' || item.type === 'key_red' ? 0.45 : 0.12,
+              hitFlash: 0,
+            });
+          }
+          for (i = 0; i < this.props.length; i++) {
+            var pr = this.props[i];
+            sprites.push({
+              x: pr.x,
+              y: pr.y,
+              distSq: (pr.x - p.x) * (pr.x - p.x) + (pr.y - p.y) * (pr.y - p.y),
+              tex: this.atlas.props[pr.type],
+              scale: 0.85,
+              zOffset: 0.08,
+              selfLit: 0,
+              hitFlash: 0,
+            });
+          }
+
+          sprites.sort(function (a, b) {
+            return b.distSq - a.distSq;
+          });
+
+          var invDet = 1.0 / (planeX * dirY - dirX * planeY);
+          for (i = 0; i < sprites.length; i++) {
+            var sp = sprites[i];
+            var spX = sp.x - p.x;
+            var spY = sp.y - p.y;
+            var tX = invDet * (dirY * spX - dirX * spY);
+            var tY = invDet * (-planeY * spX + planeX * spY);
+            if (tY <= 0.15) continue;
+
+            var spScreenX = Math.floor((W / 2) * (1 + tX / tY));
+            var spSize = Math.abs(Math.floor((H / tY) * sp.scale));
+            var vMove = Math.floor((sp.zOffset * H) / tY);
+
+            var dsY = Math.max(0, Math.floor(-spSize / 2 + horizon + vMove));
+            var deY = Math.min(H - 1, Math.floor(spSize / 2 + horizon + vMove));
+            var dsX = Math.max(0, Math.floor(-spSize / 2 + spScreenX));
+            var deX = Math.min(W - 1, Math.floor(spSize / 2 + spScreenX));
+
+            var sTileX = Math.max(0, Math.min(this.mapW - 1, Math.floor(sp.x)));
+            var sTileY = Math.max(0, Math.min(this.mapH - 1, Math.floor(sp.y)));
+            var sLight = this.liveLight[sTileY * this.mapW + sTileX];
+            var sFog = Math.max(0, Math.min(1, 1 - tY / 12.5));
+            var sFlash = p.flashlightOn ? Math.max(0, 1 - tY / 8.5) * 0.75 : 0;
+            var baseShade = Math.min(1.15, Math.max(sp.selfLit, (sLight + sFlash) * sFog + 0.05));
+
+            for (var stripe = dsX; stripe <= deX; stripe++) {
+              if (tY >= this.zBuffer[stripe]) continue;
+              var spTexX = Math.floor(((stripe - (-spSize / 2 + spScreenX)) * TEX_SIZE) / spSize);
+              if (spTexX < 0 || spTexX >= TEX_SIZE) continue;
+
+              for (y = dsY; y <= deY; y++) {
+                var d = y - vMove - horizon + spSize / 2;
+                var spTexY = Math.floor((d * TEX_SIZE) / spSize);
+                if (spTexY < 0 || spTexY >= TEX_SIZE) continue;
+                var spSample = sp.tex[spTexY * TEX_SIZE + spTexX];
+                if ((spSample >>> 24) === 0) continue;
+
+                var r0 = spSample & 0xff;
+                var g0 = (spSample >> 8) & 0xff;
+                var b0 = (spSample >> 16) & 0xff;
+                var brightWhite = r0 > 220 && g0 > 220 && b0 > 220 && sp.selfLit > 0.5;
+                var s = brightWhite ? 1.0 : baseShade;
+
+                r0 = r0 * s + fogR * (1 - sFog) * (1 - sp.selfLit);
+                g0 = g0 * s + fogG * (1 - sFog) * (1 - sp.selfLit);
+                b0 = b0 * s + fogB * (1 - sFog) * (1 - sp.selfLit);
+
+                if (sp.hitFlash > 0.1) {
+                  r0 = Math.min(255, r0 + 180 * sp.hitFlash);
+                  g0 = Math.max(0, g0 - 40 * sp.hitFlash);
+                  b0 = Math.max(0, b0 - 40 * sp.hitFlash);
+                }
+                buf[y * W + stripe] = packABGR(r0, g0, b0);
+              }
+            }
+          }
+
+          // 4. PARTICLES
+          for (i = 0; i < this.particles.length; i++) {
+            var pt = this.particles[i];
+            var px0 = pt.x - p.x;
+            var py0 = pt.y - p.y;
+            var ptx = invDet * (dirY * px0 - dirX * py0);
+            var pty = invDet * (-planeY * px0 + planeX * py0);
+            if (pty <= 0.15) continue;
+            var psx = Math.floor((W / 2) * (1 + ptx / pty));
+            var psy = Math.floor(horizon + ((0.5 - pt.z) * H) / pty);
+            if (psx >= 1 && psx < W - 1 && psy >= 1 && psy < H - 1 && pty < this.zBuffer[psx]) {
+              buf[psy * W + psx] = pt.color;
+              buf[psy * W + psx + 1] = pt.color;
+              buf[(psy + 1) * W + psx] = pt.color;
+            }
+          }
+
+          this.offCtx.putImageData(this.imageData, 0, 0);
+          var tCtx = targetCanvas.getContext('2d', { alpha: false });
+          if (!tCtx) return;
+          tCtx.imageSmoothingEnabled = false;
+          tCtx.drawImage(this.offCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
+
+          var pTileIdx = Math.floor(p.y) * this.mapW + Math.floor(p.x);
+          var localBright = this.liveLight[pTileIdx];
+          if (localBright === undefined) localBright = 0.4;
+          renderWeaponViewmodel(tCtx, targetCanvas.width, targetCanvas.height, p, localBright);
+
+          var cx = targetCanvas.width / 2;
+          var cy = targetCanvas.height / 2;
+          tCtx.fillStyle = 'rgba(235, 225, 165, 0.65)';
+          tCtx.fillRect(cx - 5, cy - 1, 3, 2);
+          tCtx.fillRect(cx + 2, cy - 1, 3, 2);
+          tCtx.fillRect(cx - 1, cy - 5, 2, 3);
+          tCtx.fillRect(cx - 1, cy + 2, 2, 3);
+
+          if (showAutomap) {
+            this.renderAutomap(tCtx, targetCanvas.width, targetCanvas.height);
+          }
+        };
+
+        BackroomsDoomEngine.prototype.renderAutomap = function (ctx, w, h) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(8, 8, 5, 0.84)';
+          ctx.fillRect(0, 0, w, h);
+
+          var cellSize = Math.min((w * 0.78) / this.mapW, (h * 0.78) / this.mapH);
+          var ox = (w - this.mapW * cellSize) / 2;
+          var oy = (h - this.mapH * cellSize) / 2;
+
+          for (var y = 0; y < this.mapH; y++) {
+            for (var x = 0; x < this.mapW; x++) {
+              if (!this.discovered[y * this.mapW + x]) continue;
+              var cell = this.grid[y][x];
+              var px = ox + x * cellSize;
+              var py = oy + y * cellSize;
+              if (cell === 0) {
+                ctx.fillStyle = 'rgba(42, 38, 18, 0.35)';
+                ctx.fillRect(px, py, cellSize, cellSize);
+              } else if (cell >= 9 && cell <= 12) {
+                ctx.fillStyle =
+                  cell === 10 ? '#facc15' : cell === 11 ? '#ef4444' : cell === 12 ? '#22c55e' : '#94a3b8';
+                ctx.fillRect(px + 1, py + 1, cellSize - 2, cellSize - 2);
+              } else {
+                ctx.strokeStyle = '#ca9a2e';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(px + 0.5, py + 0.5, cellSize - 1, cellSize - 1);
+              }
+            }
+          }
+
+          ctx.translate(ox + this.player.x * cellSize, oy + this.player.y * cellSize);
+          ctx.rotate(this.player.angle);
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.moveTo(cellSize * 0.45, 0);
+          ctx.lineTo(-cellSize * 0.3, -cellSize * 0.28);
+          ctx.lineTo(-cellSize * 0.3, cellSize * 0.28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        };
+
+        BackroomsDoomEngine.prototype.getHudSnapshot = function () {
+          var p = this.player;
+          var spec = WEAPON_SPECS[p.currentWeapon];
+          var ammo = spec.ammoType === 'bullets' ? p.bullets : spec.ammoType === 'shells' ? p.shells : 0;
+
+          var faceState = this.faceLook;
+          if (p.hp <= 0) faceState = 'dead';
+          else if (p.damageFlash > 0.3) faceState = 'pain';
+          else if (p.pickupFlash > 0.3) faceState = 'grin';
+
+          var nearestDist = 99;
+          for (var i = 0; i < this.enemies.length; i++) {
+            var e = this.enemies[i];
+            if (e.state !== 'dead') {
+              var d = Math.hypot(e.x - p.x, e.y - p.y);
+              if (d < nearestDist) nearestDist = d;
+            }
+          }
+          var sanityJitter = nearestDist < 5 ? Math.max(0, (5 - nearestDist) / 5) : 0;
+
+          return {
+            hp: Math.ceil(p.hp),
+            armor: Math.ceil(p.armor),
+            battery: Math.ceil(p.battery),
+            flashlightOn: p.flashlightOn,
+            currentWeapon: p.currentWeapon,
+            weapons: p.weapons,
+            ammo: ammo,
+            bullets: p.bullets,
+            shells: p.shells,
+            keys: p.keys,
+            kills: p.kills,
+            totalEnemies: this.enemies.length,
+            levelIndex: this.levelIndex,
+            levelCode: this.level.code,
+            levelName: this.level.name,
+            isProcedural: !!this.level.isProcedural,
+            proceduralDepth: this.level.depth || 1,
+            proceduralSeed: this.level.seed || 0,
+            elapsedSeconds: this.elapsedSeconds,
+            statusMessage: this.statusMessage,
+            damageFlash: p.damageFlash,
+            pickupFlash: p.pickupFlash,
+            faceState: faceState,
+            sanityJitter: sanityJitter,
+          };
+        };
+
+        // =========================================================================
+        // 6. DOM CONTROLLER, OPERATOR PORTRAIT & MAIN GAME LOOP
+        // =========================================================================
+        var settings = {
+          resolutionScale: 'sharp',
+          mouseSensitivity: 1.0,
+          volume: 0.65,
+          vhsOverlay: true,
+        };
+
+        var screen = 'title';
+        var gameMode = 'procedural';
+        var selectedLevel = 0;
+        var showAutomap = false;
+        var pointerLocked = false;
+
+        var engine = new BackroomsDoomEngine(settings);
+
+        // DOM references
+        var gameCanvas = document.getElementById('game-canvas');
+        var faceCanvas = document.getElementById('face-canvas');
+        var faceCtx = faceCanvas.getContext('2d');
+
+        var vhsLayer = document.getElementById('vhs-layer');
+        var vhsTimeEl = document.getElementById('vhs-time');
+        var vhsSectorEl = document.getElementById('vhs-sector');
+        var sanityLayer = document.getElementById('sanity-layer');
+        var damageFlashEl = document.getElementById('damage-flash');
+        var pickupFlashEl = document.getElementById('pickup-flash');
+        var statusBanner = document.getElementById('status-banner');
+        var quickActions = document.getElementById('quick-actions');
+        var lockHint = document.getElementById('lock-hint');
+
+        var hudAmmo = document.getElementById('hud-ammo');
+        var hudHp = document.getElementById('hud-hp');
+        var hudArmor = document.getElementById('hud-armor');
+        var hudBattery = document.getElementById('hud-battery');
+        var hudBullets = document.getElementById('hud-bullets');
+        var hudShells = document.getElementById('hud-shells');
+        var hudKills = document.getElementById('hud-kills');
+        var btnFlashlight = document.getElementById('btn-flashlight');
+        var pipYellow = document.getElementById('pip-key-yellow');
+        var pipRed = document.getElementById('pip-key-red');
+        var weaponButtons = document.querySelectorAll('.weapon-slot-btn');
+
+        var titleScreen = document.getElementById('title-screen');
+        var modalOverlay = document.getElementById('modal-overlay');
+        var modalCard = document.getElementById('modal-card');
+
+        var tabProcedural = document.getElementById('tab-procedural');
+        var tabCampaign = document.getElementById('tab-campaign');
+        var panelProcedural = document.getElementById('panel-procedural');
+        var panelCampaign = document.getElementById('panel-campaign');
+        var seedInput = document.getElementById('seed-input');
+        var btnRandomSeed = document.getElementById('btn-random-seed');
+        var btnStart = document.getElementById('btn-start');
+        var resTabs = document.querySelectorAll('.res-tab');
+        var titleVol = document.getElementById('title-vol');
+        var titleVolLabel = document.getElementById('title-vol-label');
+        var btnTitleVhs = document.getElementById('btn-title-vhs');
+        var titleVhsLabel = document.getElementById('title-vhs-label');
+
+        seedInput.value = String(Math.floor(Math.random() * 899999 + 100000));
+
+        function formatRecTime(secs) {
+          var hrs = Math.floor(secs / 3600);
+          var mins = Math.floor((secs % 3600) / 60);
+          var s = Math.floor(secs % 60);
+          return (
+            String(hrs).padStart(2, '0') +
+            ':' +
+            String(mins).padStart(2, '0') +
+            ':' +
+            String(s).padStart(2, '0')
+          );
+        }
+
+        function formatShortTime(secs) {
+          var m = Math.floor(secs / 60);
+          var s = Math.floor(secs % 60);
+          return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+
+        function drawOperatorFace(hp, faceState) {
+          var w = 32;
+          var h = 36;
+          faceCtx.clearRect(0, 0, w, h);
+          faceCtx.fillStyle = '#181610';
+          faceCtx.fillRect(0, 0, w, h);
+          faceCtx.fillStyle = '#c49b24';
+          faceCtx.fillRect(4, 3, 24, 30);
+          faceCtx.fillStyle = '#997616';
+          faceCtx.fillRect(4, 3, 3, 30);
+          faceCtx.fillRect(25, 3, 3, 30);
+          faceCtx.fillStyle = hp < 35 ? '#b98972' : '#d8ae8e';
+          faceCtx.fillRect(8, 8, 16, 20);
+          faceCtx.fillStyle = '#4a3520';
+          faceCtx.fillRect(8, 7, 16, 3);
+
+          if (hp < 75) {
+            faceCtx.fillStyle = '#8b1e1e';
+            faceCtx.fillRect(9, 19, 3, 2);
+          }
+          if (hp < 45) {
+            faceCtx.fillStyle = '#a31b1b';
+            faceCtx.fillRect(19, 11, 2, 6);
+            faceCtx.fillRect(10, 22, 4, 2);
+          }
+
+          if (faceState === 'dead') {
+            faceCtx.fillStyle = '#1a1210';
+            faceCtx.fillRect(10, 13, 1, 1);
+            faceCtx.fillRect(12, 13, 1, 1);
+            faceCtx.fillRect(11, 14, 1, 1);
+            faceCtx.fillRect(10, 15, 1, 1);
+            faceCtx.fillRect(12, 15, 1, 1);
+            faceCtx.fillRect(19, 13, 1, 1);
+            faceCtx.fillRect(21, 13, 1, 1);
+            faceCtx.fillRect(20, 14, 1, 1);
+            faceCtx.fillRect(19, 15, 1, 1);
+            faceCtx.fillRect(21, 15, 1, 1);
+          } else if (faceState === 'pain') {
+            faceCtx.fillStyle = '#241812';
+            faceCtx.fillRect(10, 14, 4, 2);
+            faceCtx.fillRect(18, 14, 4, 2);
+          } else {
+            var shift = faceState === 'lookLeft' ? -1 : faceState === 'lookRight' ? 1 : 0;
+            faceCtx.fillStyle = '#f2f0e6';
+            faceCtx.fillRect(10, 13, 4, 3);
+            faceCtx.fillRect(18, 13, 4, 3);
+            faceCtx.fillStyle = '#1d2d1e';
+            faceCtx.fillRect(11 + shift, 13, 2, 3);
+            faceCtx.fillRect(19 + shift, 13, 2, 3);
+          }
+
+          faceCtx.fillStyle = '#3b2816';
+          faceCtx.fillRect(9, 12, 5, 1);
+          faceCtx.fillRect(18, 12, 5, 1);
+          faceCtx.fillStyle = '#b4886a';
+          faceCtx.fillRect(15, 16, 2, 4);
+
+          if (faceState === 'dead') {
+            faceCtx.fillStyle = '#5a1414';
+            faceCtx.fillRect(12, 23, 8, 3);
+          } else if (faceState === 'pain') {
+            faceCtx.fillStyle = '#6c1616';
+            faceCtx.fillRect(12, 22, 8, 4);
+            faceCtx.fillStyle = '#eee8d5';
+            faceCtx.fillRect(13, 22, 6, 1);
+          } else if (faceState === 'grin') {
+            faceCtx.fillStyle = '#331d14';
+            faceCtx.fillRect(11, 22, 10, 3);
+            faceCtx.fillStyle = '#f4f0dc';
+            faceCtx.fillRect(12, 23, 8, 2);
+          } else {
+            faceCtx.fillStyle = '#523225';
+            faceCtx.fillRect(13, 23, 6, 2);
+          }
+
+          faceCtx.fillStyle = 'rgba(215, 235, 175, 0.14)';
+          faceCtx.fillRect(8, 8, 16, 10);
+          faceCtx.fillStyle = 'rgba(255, 255, 220, 0.25)';
+          faceCtx.fillRect(9, 9, 5, 1);
+        }
+
+        var lastFaceKey = '';
+        function syncHudDom(hud) {
+          hudAmmo.textContent = hud.currentWeapon === 'crowbar' ? '--' : String(hud.ammo);
+          hudHp.textContent = hud.hp + '%';
+          hudHp.style.color = hud.hp > 60 ? '#e8c547' : hud.hp > 30 ? '#fbbf24' : '#ef4444';
+          hudArmor.textContent = hud.armor + '%';
+          hudBattery.textContent = hud.battery + '%';
+          hudBullets.textContent = String(hud.bullets);
+          hudShells.textContent = String(hud.shells);
+          hudKills.textContent = hud.kills + '/' + hud.totalEnemies;
+
+          btnFlashlight.classList.toggle('on', hud.flashlightOn);
+          pipYellow.className = 'key-pip' + (hud.keys.yellow ? ' yellow' : '');
+          pipRed.className = 'key-pip' + (hud.keys.red ? ' red' : '');
+
+          for (var i = 0; i < weaponButtons.length; i++) {
+            var wb = weaponButtons[i];
+            var wid = wb.getAttribute('data-weapon');
+            wb.disabled = !hud.weapons[wid];
+            wb.classList.toggle('active', hud.currentWeapon === wid);
+          }
+
+          var faceKey = hud.hp + ':' + hud.faceState;
+          if (faceKey !== lastFaceKey) {
+            lastFaceKey = faceKey;
+            drawOperatorFace(hud.hp, hud.faceState);
+          }
+
+          vhsTimeEl.textContent = formatRecTime(hud.elapsedSeconds);
+          vhsSectorEl.textContent = hud.levelCode + ' · ' + hud.levelName.toUpperCase();
+
+          vhsLayer.classList.toggle('hidden', !(settings.vhsOverlay && screen === 'playing'));
+          quickActions.classList.toggle('hidden', screen !== 'playing');
+          lockHint.classList.toggle('hidden', !(screen === 'playing' && !pointerLocked));
+
+          if (screen === 'playing' && hud.statusMessage) {
+            statusBanner.textContent = hud.statusMessage;
+            statusBanner.classList.remove('hidden');
+          } else {
+            statusBanner.classList.add('hidden');
+          }
+
+          sanityLayer.style.opacity =
+            screen === 'playing' && hud.sanityJitter > 0.15 ? String(hud.sanityJitter * 0.22) : '0';
+          damageFlashEl.style.opacity =
+            hud.damageFlash > 0.02 ? String(Math.min(0.45, hud.damageFlash * 0.45)) : '0';
+          pickupFlashEl.style.opacity =
+            hud.pickupFlash > 0.02 ? String(Math.min(0.24, hud.pickupFlash * 0.24)) : '0';
+        }
+
+        function renderCampaignList() {
+          panelCampaign.innerHTML = '';
+          LEVELS.forEach(function (lvl, idx) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'level-item' + (selectedLevel === idx ? ' active' : '');
+
+            var left = document.createElement('div');
+            var title = document.createElement('div');
+            title.style.fontWeight = '600';
+            title.style.fontSize = '14px';
+            title.textContent = lvl.code + ' — ' + lvl.name;
+
+            var sub = document.createElement('div');
+            sub.style.fontSize = '12px';
+            sub.style.color = '#8a8061';
+            sub.style.marginTop = '2px';
+            sub.textContent = lvl.subtitle;
+
+            left.appendChild(title);
+            left.appendChild(sub);
+
+            var right = document.createElement('span');
+            right.className = 'font-mono-hud';
+            right.style.fontSize = '12px';
+            right.style.color = '#c7aa49';
+            right.style.whiteSpace = 'nowrap';
+            right.textContent = lvl.enemies.length + ' entidades';
+
+            btn.appendChild(left);
+            btn.appendChild(right);
+            btn.addEventListener('click', function () {
+              selectedLevel = idx;
+              renderCampaignList();
+            });
+            panelCampaign.appendChild(btn);
+          });
+        }
+
+        function setScreen(nextScreen) {
+          screen = nextScreen;
+          titleScreen.classList.toggle('hidden', screen !== 'title');
+          if (screen === 'playing' || screen === 'title') {
+            modalOverlay.classList.add('hidden');
+            modalCard.innerHTML = '';
+          } else {
+            renderModal();
+            modalOverlay.classList.remove('hidden');
+          }
+          syncHudDom(engine.getHudSnapshot());
+        }
+
+        function renderModal() {
+          var hud = engine.getHudSnapshot();
+          modalCard.innerHTML = '';
+
+          if (screen === 'paused') {
+            modalCard.innerHTML =
+              '<h2 style="margin:0;font-size:24px;font-weight:700;color:#f2df8d">Jogo Pausado</h2>' +
+              '<p style="margin:4px 0 0;font-size:12px;color:#9c9272">Ajuste sensibilidade, áudio ou volte para a exploração.</p>' +
+              '<div style="margin-top:18px;display:flex;flex-direction:column;gap:14px">' +
+              '  <div>' +
+              '    <div style="display:flex;justify-content:space-between;font-size:12px;color:#b8ae88;margin-bottom:4px">' +
+              '      <span>Sensibilidade do Mouse</span>' +
+              '      <span id="p-sens-val" class="font-mono-hud">' + settings.mouseSensitivity.toFixed(1) + 'x</span>' +
+              '    </div>' +
+              '    <input id="p-sens" type="range" min="0.3" max="2.5" step="0.1" value="' + settings.mouseSensitivity + '" class="range-input" />' +
+              '  </div>' +
+              '  <div>' +
+              '    <div style="display:flex;justify-content:space-between;font-size:12px;color:#b8ae88;margin-bottom:4px">' +
+              '      <span>Volume</span>' +
+              '      <span id="p-vol-val" class="font-mono-hud">' + Math.round(settings.volume * 100) + '%</span>' +
+              '    </div>' +
+              '    <input id="p-vol" type="range" min="0" max="1" step="0.05" value="' + settings.volume + '" class="range-input" />' +
+              '  </div>' +
+              '  <button id="p-vhs" type="button" class="toggle-row">' +
+              '    <span>Camcorder VHS</span>' +
+              '    <span class="font-mono-hud" style="color:#e2be46">' + (settings.vhsOverlay ? 'ATIVADO' : 'DESATIVADO') + '</span>' +
+              '  </button>' +
+              '</div>' +
+              '<div class="modal-actions">' +
+              '  <button id="m-resume" type="button" class="btn-primary">Continuar</button>' +
+              '  <button id="m-restart" type="button" class="btn-secondary">Reiniciar Setor</button>' +
+              '  <button id="m-title" type="button" class="btn-ghost">Voltar ao Menu Principal</button>' +
+              '</div>';
+
+            document.getElementById('p-sens').addEventListener('input', function (ev) {
+              settings.mouseSensitivity = Number(ev.target.value);
+              document.getElementById('p-sens-val').textContent = settings.mouseSensitivity.toFixed(1) + 'x';
+            });
+            document.getElementById('p-vol').addEventListener('input', function (ev) {
+              settings.volume = Number(ev.target.value);
+              audioEngine.setVolume(settings.volume);
+              titleVol.value = String(settings.volume);
+              titleVolLabel.textContent = Math.round(settings.volume * 100) + '%';
+              document.getElementById('p-vol-val').textContent = Math.round(settings.volume * 100) + '%';
+            });
+            document.getElementById('p-vhs').addEventListener('click', function () {
+              settings.vhsOverlay = !settings.vhsOverlay;
+              titleVhsLabel.textContent = settings.vhsOverlay ? 'ATIVADO' : 'DESATIVADO';
+              renderModal();
+            });
+            document.getElementById('m-resume').addEventListener('click', resumeGame);
+            document.getElementById('m-restart').addEventListener('click', restartSector);
+            document.getElementById('m-title').addEventListener('click', returnToTitle);
+          } else if (screen === 'dead') {
+            modalCard.innerHTML =
+              '<div class="font-mono-hud" style="font-size:12px;color:#f87171;letter-spacing:0.1em">SINAL BIO-MÉTRICO INTERROMPIDO</div>' +
+              '<h2 style="margin:8px 0 0;font-size:28px;font-weight:700;color:#ef4444">Você Foi Alcançado</h2>' +
+              '<p style="margin:8px 0 0;font-size:14px;color:#b8ae88;line-height:1.5">A câmera continuou gravando no carpete úmido. Ninguém da equipe Async respondeu ao chamado.</p>' +
+              '<div class="modal-actions">' +
+              '  <button id="m-restart" type="button" class="btn-danger">↺ Tentar Setor Novamente</button>' +
+              '  <button id="m-title" type="button" class="btn-secondary">Menu Principal</button>' +
+              '</div>';
+            document.getElementById('m-restart').addEventListener('click', restartSector);
+            document.getElementById('m-title').addEventListener('click', returnToTitle);
+          } else if (screen === 'level_clear') {
+            var topTag = hud.isProcedural ? 'SEED #' + hud.proceduralSeed : 'LIMIAR ATRAVESSADO';
+            var heading = hud.isProcedural
+              ? 'Profundidade ' + hud.proceduralDepth + ' Concluída'
+              : 'Setor Concluído';
+            var nextText = hud.isProcedural
+              ? 'Gerar Profundidade ' + (hud.proceduralDepth + 1)
+              : 'Avançar para o Próximo Setor';
+            modalCard.innerHTML =
+              '<div class="font-mono-hud" style="font-size:12px;color:#34d399;letter-spacing:0.1em">' + topTag + '</div>' +
+              '<h2 style="margin:8px 0 0;font-size:28px;font-weight:700;color:#f4e49c">' + heading + '</h2>' +
+              '<div class="modal-stats font-mono-hud">' +
+              '  <div style="display:flex;justify-content:space-between"><span style="color:#9c9272">Tempo de Registro</span><span>' + formatShortTime(hud.elapsedSeconds) + '</span></div>' +
+              '  <div style="display:flex;justify-content:space-between"><span style="color:#9c9272">Entidades Neutralizadas</span><span>' + hud.kills + ' / ' + hud.totalEnemies + '</span></div>' +
+              '</div>' +
+              '<div class="modal-actions">' +
+              '  <button id="m-next" type="button" class="btn-primary">' + nextText + '</button>' +
+              '</div>';
+            document.getElementById('m-next').addEventListener('click', nextSector);
+          } else if (screen === 'victory') {
+            modalCard.innerHTML =
+              '<div class="font-mono-hud" style="font-size:12px;color:#34d399;letter-spacing:0.1em">SAÍDA ASYNC ALCANÇADA</div>' +
+              '<h2 style="margin:8px 0 0;font-size:28px;font-weight:700;color:#f4e49c">Você Escapou</h2>' +
+              '<p style="margin:8px 0 0;font-size:14px;color:#b8ae88;line-height:1.5">Após atravessar o Saguão Infinito, o Setor Remodelado e a Zona Habitável, você alcançou o portal de retorno à realidade.</p>' +
+              '<div class="modal-stats font-mono-hud">' +
+              '  <div style="display:flex;justify-content:space-between"><span style="color:#9c9272">Tempo Final</span><span>' + formatShortTime(hud.elapsedSeconds) + '</span></div>' +
+              '  <div style="display:flex;justify-content:space-between"><span style="color:#9c9272">Entidades Neutralizadas</span><span>' + hud.kills + ' / ' + hud.totalEnemies + '</span></div>' +
+              '</div>' +
+              '<div class="modal-actions">' +
+              '  <button id="m-replay" type="button" class="btn-primary">Jogar Novamente desde o Nível 0</button>' +
+              '  <button id="m-title" type="button" class="btn-secondary">Menu Principal</button>' +
+              '</div>';
+            document.getElementById('m-replay').addEventListener('click', function () {
+              gameMode = 'campaign';
+              selectedLevel = 0;
+              startGame();
+            });
+            document.getElementById('m-title').addEventListener('click', returnToTitle);
+          }
+        }
+
+        function lockPointerSoon() {
+          setTimeout(function () {
+            if (gameCanvas.requestPointerLock) gameCanvas.requestPointerLock();
+          }, 50);
+        }
+
+        function startGame() {
+          audioEngine.init();
+          audioEngine.setVolume(settings.volume);
+          if (gameMode === 'procedural') {
+            var rawSeed = seedInput.value.trim();
+            var parsed = rawSeed ? Number(rawSeed) : undefined;
+            engine.loadProceduralLevel(1, parsed, true);
+          } else {
+            engine.loadLevel(selectedLevel, true);
+          }
+          showAutomap = false;
+          resizeCanvas();
+          setScreen('playing');
+          lockPointerSoon();
+        }
+
+        function resumeGame() {
+          audioEngine.init();
+          setScreen('playing');
+          lockPointerSoon();
+        }
+
+        function restartSector() {
+          audioEngine.init();
+          var hud = engine.getHudSnapshot();
+          if (hud.isProcedural) {
+            engine.loadProceduralLevel(hud.proceduralDepth, hud.proceduralSeed, true);
+          } else {
+            engine.loadLevel(hud.levelIndex, true);
+          }
+          showAutomap = false;
+          setScreen('playing');
+          lockPointerSoon();
+        }
+
+        function nextSector() {
+          audioEngine.init();
+          var hud = engine.getHudSnapshot();
+          if (hud.isProcedural) {
+            engine.loadProceduralLevel(hud.proceduralDepth + 1, hud.proceduralSeed, false);
+          } else {
+            var nextIdx = Math.min(LEVELS.length - 1, hud.levelIndex + 1);
+            selectedLevel = nextIdx;
+            engine.loadLevel(nextIdx, false);
+          }
+          showAutomap = false;
+          setScreen('playing');
+          lockPointerSoon();
+        }
+
+        function returnToTitle() {
+          if (document.exitPointerLock) document.exitPointerLock();
+          audioEngine.setAmbientHum(false, 0, 1);
+          setScreen('title');
+        }
+
+        function resizeCanvas() {
+          var parent = gameCanvas.parentElement;
+          if (!parent) return;
+          var rect = parent.getBoundingClientRect();
+          gameCanvas.width = Math.max(320, Math.floor(rect.width));
+          gameCanvas.height = Math.max(180, Math.floor(rect.height));
+        }
+
+        // Engine callbacks
+        engine.onPlayerDeath = function () {
+          if (document.exitPointerLock) document.exitPointerLock();
+          audioEngine.setAmbientHum(false, 0, 1);
+          setScreen('dead');
+        };
+        engine.onLevelClear = function () {
+          if (document.exitPointerLock) document.exitPointerLock();
+          audioEngine.setAmbientHum(false, 0, 1);
+          setScreen('level_clear');
+        };
+        engine.onVictory = function () {
+          if (document.exitPointerLock) document.exitPointerLock();
+          audioEngine.setAmbientHum(false, 0, 1);
+          setScreen('victory');
+        };
+
+        // UI Events
+        tabProcedural.addEventListener('click', function () {
+          gameMode = 'procedural';
+          tabProcedural.classList.add('active');
+          tabCampaign.classList.remove('active');
+          panelProcedural.classList.remove('hidden');
+          panelCampaign.classList.add('hidden');
+          btnStart.textContent = '▶ EXPLORAR LABIRINTO INFINITO';
+        });
+
+        tabCampaign.addEventListener('click', function () {
+          gameMode = 'campaign';
+          tabCampaign.classList.add('active');
+          tabProcedural.classList.remove('active');
+          panelCampaign.classList.remove('hidden');
+          panelProcedural.classList.add('hidden');
+          btnStart.textContent = '▶ ENTRAR NO SAGUÃO';
+        });
+
+        seedInput.addEventListener('input', function () {
+          seedInput.value = seedInput.value.replace(/\D/g, '').slice(0, 8);
+        });
+
+        btnRandomSeed.addEventListener('click', function () {
+          seedInput.value = String(Math.floor(Math.random() * 899999 + 100000));
+        });
+
+        btnStart.addEventListener('click', startGame);
+
+        resTabs.forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            var res = tab.getAttribute('data-res');
+            settings.resolutionScale = res;
+            engine.applyResolution(res);
+            resTabs.forEach(function (t) {
+              t.classList.toggle('active', t === tab);
+            });
+          });
+        });
+
+        titleVol.addEventListener('input', function () {
+          settings.volume = Number(titleVol.value);
+          audioEngine.setVolume(settings.volume);
+          titleVolLabel.textContent = Math.round(settings.volume * 100) + '%';
+        });
+
+        btnTitleVhs.addEventListener('click', function () {
+          settings.vhsOverlay = !settings.vhsOverlay;
+          titleVhsLabel.textContent = settings.vhsOverlay ? 'ATIVADO' : 'DESATIVADO';
+        });
+
+        gameCanvas.addEventListener('click', function () {
+          if (screen === 'playing') {
+            audioEngine.init();
+            if (document.pointerLockElement !== gameCanvas && gameCanvas.requestPointerLock) {
+              gameCanvas.requestPointerLock();
+            }
+          }
+        });
+
+        document.getElementById('btn-automap').addEventListener('click', function () {
+          showAutomap = !showAutomap;
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', function () {
+          if (document.exitPointerLock) document.exitPointerLock();
+          audioEngine.setAmbientHum(false, 0, 1);
+          setScreen('paused');
+        });
+
+        btnFlashlight.addEventListener('click', function () {
+          engine.toggleFlashlight();
+        });
+
+        weaponButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            engine.switchWeapon(btn.getAttribute('data-weapon'));
+          });
+        });
+
+        document.addEventListener('pointerlockchange', function () {
+          pointerLocked = document.pointerLockElement === gameCanvas;
+          if (!pointerLocked && screen === 'playing') {
+            engine.keysDown = {};
+            engine.firing = false;
+          }
+          syncHudDom(engine.getHudSnapshot());
+        });
+
+        window.addEventListener('keydown', function (e) {
+          if (screen !== 'playing') return;
+          if (e.code === 'Tab' || e.code === 'KeyM') {
+            e.preventDefault();
+            showAutomap = !showAutomap;
+            return;
+          }
+          if (e.code === 'KeyP') {
+            e.preventDefault();
+            if (document.exitPointerLock) document.exitPointerLock();
+            audioEngine.setAmbientHum(false, 0, 1);
+            setScreen('paused');
+            return;
+          }
+          if (e.code === 'KeyV') {
+            settings.vhsOverlay = !settings.vhsOverlay;
+            titleVhsLabel.textContent = settings.vhsOverlay ? 'ATIVADO' : 'DESATIVADO';
+            return;
+          }
+          if (e.code === 'KeyF') {
+            engine.toggleFlashlight();
+            return;
+          }
+          if (e.code === 'KeyE' || e.code === 'Space') {
+            e.preventDefault();
+            engine.tryInteract();
+            return;
+          }
+          if (e.code === 'Digit1') engine.switchWeapon('crowbar');
+          if (e.code === 'Digit2') engine.switchWeapon('pistol');
+          if (e.code === 'Digit3') engine.switchWeapon('shotgun');
+          if (e.code === 'Digit4') engine.switchWeapon('smg');
+          engine.keysDown[e.code] = true;
+        });
+
+        window.addEventListener('keyup', function (e) {
+          delete engine.keysDown[e.code];
+        });
+
+        window.addEventListener('mousemove', function (e) {
+          if (screen !== 'playing') return;
+          if (document.pointerLockElement === gameCanvas) {
+            engine.rotatePlayer(e.movementX, e.movementY, settings.mouseSensitivity);
+          }
+        });
+
+        window.addEventListener('mousedown', function (e) {
+          if (screen !== 'playing' || e.button !== 0) return;
+          if (document.pointerLockElement === gameCanvas) {
+            engine.firing = true;
+          }
+        });
+
+        window.addEventListener('mouseup', function (e) {
+          if (e.button === 0) engine.firing = false;
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Initialize UI & Loop
+        renderCampaignList();
+        resizeCanvas();
+        syncHudDom(engine.getHudSnapshot());
+
+        var lastTime = performance.now();
+        var hudTick = 0;
+        function tick(now) {
+          var dt = (now - lastTime) / 1000;
+          lastTime = now;
+
+          if (screen === 'playing') {
+            engine.update(dt);
+            engine.render(gameCanvas, showAutomap);
+            hudTick += dt;
+            if (hudTick >= 0.05) {
+              hudTick = 0;
+              syncHudDom(engine.getHudSnapshot());
+            }
+          } else if (screen !== 'title') {
+            engine.render(gameCanvas, false);
+          }
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      })();
+    </script>
+  </body>
+</html>
