@@ -8,12 +8,15 @@ Jogo de tiro em primeira pessoa (FPS) escrito **100% em HTML, CSS e JavaScript n
 
 Não é preciso instalar nada! Escolha qualquer uma das opções abaixo:
 
-### Opção 1: Abrir diretamente no navegador (Recomendado)
+### Opção 1: Jogar online
+1. Clique [aqui](https://xboard.github.io/backrooms-doom/) ou navegue até [https://xboard.github.io/backrooms-doom/](https://xboard.github.io/backrooms-doom/)  e divirta-se.
+
+### Opção 2: Abrir diretamente no navegador (Recomendado)
 1. Baixe ou clone este repositório.
 2. Dê um **duplo clique** no arquivo `index.html` (ou arraste-o para dentro de uma aba do Chrome, Firefox, Edge ou Safari).
 3. Jogue imediatamente — tudo funciona offline via `file://`.
 
-### Opção 2: Via servidor HTTP local (Opcional)
+### Opção 3: Via servidor HTTP local (Opcional)
 Se preferir servir via HTTP local usando Python ou qualquer servidor estático:
 
 ```bash
